@@ -1,6 +1,7 @@
 [project]
 name = "cv-tailor"
 version = "0.1.0"
+license = "MIT"
 description = "Tailor a one-page bilingual CV to a job description by selecting existing content only."
 requires-python = ">=3.11"
 dependencies = [
