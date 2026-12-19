@@ -28,6 +28,10 @@ from .render import MissingTextError, make_render_input, render_html
 from .schema import Master, Selection
 from .validate import validate_selection
 
+# TODO: AI overview per CV (toggle with the listing): what it picked, what was generated, how it
+# differs from the usual picks, a mini review. Who writes it, the run itself or a separate prompt?
+# Never part of the CV.
+
 
 @dataclass
 class Candidate:

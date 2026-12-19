@@ -1,8 +1,5 @@
 """LLM calls: job meta extraction and id-only content selection.
 
-Calls go to the Anthropic API by default, or to a local OpenAI-compatible server
-(see local_llm.py) when CV_LLM_BASE_URL is set.
-
 The model never writes resume text: the selection schema is built from the master so
 every id field is an enum of real ids, and the result is re-validated in code.
 """
@@ -220,13 +217,7 @@ def _sized(schema: dict[str, Any], lo: int, hi: int) -> dict[str, Any]:
 
 
 def build_selection_schema(master: Master, count_limits: bool = False) -> dict[str, Any]:
-    """JSON schema whose id fields are enums of the master's real ids.
-
-    count_limits adds minItems/maxItems from the master's limits. Local servers enforce
-    them while decoding, which keeps small models inside the limits; the Anthropic API
-    does not accept them, so they are off by default. The total-bullets limit spans
-    several lists and is only checked by validate_selection.
-    """
+    """JSON schema whose id fields are enums of the master's real ids."""
     lim = master.limits
     # Every job, plus every project and education entry that has bullets (an empty
     # list when not picked).
@@ -402,12 +393,6 @@ def _text_of(resp: Any) -> str:
 
 
 class LLM:
-    """Calls go to the Anthropic API, or to `client` when one is given (for example a
-    local_llm.LocalClient). count_limits puts the bullet limits into the schema;
-    choices uses the choice format of choices.py for the selection call; max_output caps
-    every call's max_tokens (local models: a runaway answer fails fast instead of
-    running for many minutes, and stays inside the server's context window)."""
-
     def __init__(self, model: str, effort: Optional[str] = "low", client: Any = None,
                  count_limits: bool = False, choices: bool = False,
                  max_output: Optional[int] = None):
@@ -430,8 +415,7 @@ class LLM:
 
     def _call(self, *, system: list[dict], user: str, schema: Optional[dict], max_tokens: int,
               reasoning: Optional[str] = None, on_text: Optional[Callable[[str], None]] = None) -> Any:
-        """One call. schema=None asks for free text. reasoning overrides the local
-        server's reasoning_effort for this call (ignored by the Anthropic API)."""
+        """One call. schema=None asks for free text."""
         output_config: dict[str, Any] = {}
         if schema is not None:
             output_config["format"] = {"type": "json_schema", "schema": schema}
@@ -448,7 +432,7 @@ class LLM:
         if reasoning is not None and getattr(self.client, "accepts_reasoning", False):
             kwargs["reasoning"] = reasoning
         if on_text is not None and getattr(self.client, "accepts_stream", False):
-            kwargs["on_text"] = on_text  # local server: stream for a live preview
+            kwargs["on_text"] = on_text
         if output_config:
             kwargs["output_config"] = output_config
         try:

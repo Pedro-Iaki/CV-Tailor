@@ -1,12 +1,4 @@
-"""Jinja2 -> HTML -> PDF, with page counting.
-
-Two PDF engines: a headless Chromium browser (Edge, preinstalled on Windows; Chrome
-elsewhere), which needs nothing bundled, and WeasyPrint, which needs Pango/GTK.
-CV_PDF_ENGINE picks one; the default uses a browser when one is found.
-
-The renderer only ever sees a RenderInput. WeasyPrint is imported lazily so the rest
-of the tool (and the test-suite) works on machines without Pango installed.
-"""
+"""Jinja2 -> HTML -> PDF. The renderer only ever sees a RenderInput."""
 
 from __future__ import annotations
 
@@ -213,7 +205,7 @@ def render_html(ri: RenderInput, templates_dir: Path = TEMPLATES_DIR) -> str:
 # ---------------------------------------------------------------- PDF
 
 class PdfEngineMissing(RuntimeError):
-    """No PDF engine is available (neither a Chromium browser nor WeasyPrint)."""
+    pass
 
 
 class WeasyPrintMissing(PdfEngineMissing):
@@ -253,11 +245,9 @@ class WeasyRenderer:
         return Rendered(pages, pdf, html)
 
 
-# ---------------------------------------------------------------- PDF via a browser
+# ----------------------------------------------------------------
 
 _BROWSER_CANDIDATES = [
-    # Edge ships with Windows 10 and 11; its print-to-PDF uses the same Chromium engine
-    # as the app window (WebView2), so the preview and the PDF match.
     r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",
     r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
     r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
@@ -269,7 +259,6 @@ _PAGE_RE = re.compile(rb"/Type\s*/Page(?![a-zA-Z])")
 
 
 def find_browser() -> Optional[str]:
-    """A Chromium-based browser that can print to PDF headlessly, or None."""
     for name in ("msedge", "microsoft-edge", "google-chrome", "chromium", "chromium-browser", "chrome"):
         found = shutil.which(name)
         if found:
@@ -282,14 +271,10 @@ def find_browser() -> Optional[str]:
 
 
 def count_pdf_pages(pdf: bytes) -> int:
-    """Pages in a PDF written by Chromium (page objects are not packed in object streams)."""
     return len(_PAGE_RE.findall(pdf))
 
 
 class BrowserRenderer:
-    """PDF through a headless Chromium browser (Edge on Windows). Needs nothing bundled,
-    and writes its temporary profile in a temp folder, not in the user's profile."""
-
     def __init__(self, browser: Optional[str] = None, templates_dir: Path = TEMPLATES_DIR,
                  timeout: float = 60.0):
         self.browser = browser or find_browser()
@@ -306,19 +291,12 @@ class BrowserRenderer:
             cmd = [self.browser, "--headless", "--disable-gpu", "--no-first-run",
                    "--no-pdf-header-footer", "--print-to-pdf-no-header",
                    f"--user-data-dir={Path(tmp) / 'profile'}", f"--print-to-pdf={out}", src.as_uri()]
-            try:
-                subprocess.run(cmd, capture_output=True, timeout=self.timeout, check=False)
-            except subprocess.TimeoutExpired:
-                raise PdfEngineMissing(f"the browser did not print the PDF within {self.timeout:.0f} s") from None
-            if not out.exists() or out.stat().st_size == 0:
-                raise PdfEngineMissing(f"the browser ({Path(self.browser).name}) did not write a PDF")
+            subprocess.run(cmd, capture_output=True, timeout=self.timeout, check=False)
             pdf = out.read_bytes()
         return Rendered(count_pdf_pages(pdf), pdf, html)
 
 
 def make_renderer(engine: str = "auto") -> Renderer:
-    """'browser' (Edge/Chrome), 'weasyprint', or 'auto': a browser if one is found,
-    else WeasyPrint."""
     engine = (engine or "auto").lower()
     if engine == "weasyprint":
         return WeasyRenderer()

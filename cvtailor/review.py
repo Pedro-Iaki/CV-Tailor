@@ -632,6 +632,7 @@ def _tr_length(rule: Rule, m: Master, ss: list[Slot]) -> list[Finding]:
     return out
 
 
+# TODO: embedding pass for paraphrases the word overlap misses
 @code_check("near-duplicate")
 def _near_dup(rule: Rule, m: Master, ss: list[Slot]) -> list[Finding]:
     lang = m.primary
@@ -816,6 +817,8 @@ def llm_findings(m: Master, rules: list[Rule], llm: Any, *, cache: Optional["Rev
 
 # ---------------------------------------------------------------- storage (cache, dismissals)
 
+# TODO: curate the rulebook after a few weeks of use. Rules dismissed most often (review_dismissed)
+# are candidates to drop or soften
 class ReviewStore:
     """LLM answers and dismissals, in the applications database."""
 
@@ -876,6 +879,8 @@ def _order(f: Finding, ids: dict[str, int]) -> tuple:
     return (SEVERITIES.index(f.severity), ids.get(f.item_id, 10 ** 6), f.rule, f.lang or "")
 
 
+# TODO: whole-master LLM tier (coverage for target roles, tone across items)
+# TODO: benchmark the LLM tier per model on seeded masters (caught vs false findings)
 def review(m: Master, rules: Optional[Rulebook] = None, *, llm: Any = None, store: Optional[ReviewStore] = None,
            model: str = "", only: Optional[set[str]] = None, cache_only: bool = False,
            on_progress: Optional[Callable[[int, int, str], None]] = None) -> Report:

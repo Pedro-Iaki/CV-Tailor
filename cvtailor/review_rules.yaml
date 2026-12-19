@@ -158,6 +158,7 @@ rules:
 
   # ------------------------------------------------------------ across languages
 
+  # TODO: per-item llm rule for translation *meaning*. Numbers, names, length and missing texts are code checks already
   - id: translation-numbers
     title: Numbers differ between languages
     check: code

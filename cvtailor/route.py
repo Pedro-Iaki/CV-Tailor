@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -10,6 +11,7 @@ from .schema import Master, Selection
 from .variants import LoadedVariant
 
 MIN_JOB_TAGS = 3
+DEFAULT_THRESHOLD = float(os.environ.get("ROUTE_THRESHOLD", "0.6"))
 
 
 @dataclass
@@ -73,7 +75,7 @@ def _fmt(cands: list[Candidate]) -> str:
 
 
 def route(job_tags: list[str], variants: list[LoadedVariant], master: Master, *,
-          threshold: float, force_generate: bool = False,
+          threshold: float = DEFAULT_THRESHOLD, force_generate: bool = False,
           force_variant: Optional[str] = None) -> RouteResult:
     cands = rank(job_tags, variants, master)
     top = cands[:3]
@@ -81,14 +83,14 @@ def route(job_tags: list[str], variants: list[LoadedVariant], master: Master, *,
     if force_variant:
         lv = next((v for v in variants if v.name == force_variant), None)
         if lv is None:
-            raise ValueError(f"variant '{force_variant}' does not exist")
+            raise ValueError("variant '%s' does not exist" % force_variant)
         if not lv.eligible:
-            raise ValueError(f"variant '{force_variant}' is not eligible ({lv.state_text()})")
+            raise ValueError("variant '%s' is not eligible (%s)" % (force_variant, lv.state_text()))
         chosen = next((c for c in cands if c.name == force_variant), None)
         others = [c for c in top if c.name != force_variant]
-        msg = f"route: reused {force_variant} (forced, {chosen.score:.2f})"
+        msg = "route: reused %s (forced, %.2f)" % (force_variant, chosen.score)
         if others:
-            msg += f" | runner-up: {_fmt(others[:2])}"
+            msg += " | runner-up: " + _fmt(others[:2])
         return RouteResult("reused", chosen, top, msg)
 
     if force_generate:
@@ -105,9 +107,9 @@ def route(job_tags: list[str], variants: list[LoadedVariant], master: Master, *,
 
     best = cands[0]
     if best.score >= threshold:
-        msg = f"route: reused {best.name} ({best.score:.2f})"
+        msg = "route: reused %s (%.2f)" % (best.name, best.score)
         if len(top) > 1:
-            msg += f" | runner-up: {_fmt(top[1:])}"
+            msg += " | runner-up: " + _fmt(top[1:])
         return RouteResult("reused", best, top, msg)
-    msg = f"route: no match >= {threshold:.2f} (best {best.name} {best.score:.2f}), generating"
+    msg = "route: no match >= %.2f (best %s %.2f), generating" % (threshold, best.name, best.score)
     return RouteResult("generated", None, top, msg)

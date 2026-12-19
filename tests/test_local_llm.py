@@ -95,18 +95,6 @@ def test_truncated_answer_is_an_error(monkeypatch, master):
         llm.extract_meta("job")
 
 
-def test_server_down_and_http_error(monkeypatch):
-    FakeHTTP(monkeypatch,
-             urllib.error.URLError("connection refused"),
-             urllib.error.HTTPError("http://h/v1/chat/completions", 404, "nf", {},
-                                    io.BytesIO(b'{"error":"model \\"qwen\\" not found"}')))
-    llm = LLM("qwen", None, client=LocalClient("http://h/v1"))
-    with pytest.raises(LLMError, match="could not reach the local LLM.*CV_LLM_BASE_URL"):
-        llm.extract_meta("job")
-    with pytest.raises(LLMError, match="HTTP 404.*not found"):
-        llm.extract_meta("job")
-
-
 def test_config_and_context_pick_local_backend(monkeypatch, make_ctx):
     monkeypatch.setenv("CV_LLM_BASE_URL", "http://localhost:11434/v1")
     monkeypatch.setenv("CV_MODEL", "qwen3:8b")

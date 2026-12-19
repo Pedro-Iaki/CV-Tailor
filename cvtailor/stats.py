@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from .db import age_days
 
 LOW_SAMPLE = 10
 
 
-@dataclass
-class Group:
-    key: str
-    n: int = 0
-    screen: int = 0
-    interview: int = 0
+class Group(object):
+    def __init__(self, key, n=0, screen=0, interview=0):
+        self.key = key
+        self.n = n
+        self.screen = screen
+        self.interview = interview
+
+    def __repr__(self):
+        return "Group(key={!r}, n={}, screen={}, interview={})".format(self.key, self.n, self.screen, self.interview)
 
     @property
     def screen_rate(self) -> float:
@@ -30,7 +33,7 @@ class Group:
     def low_sample(self) -> bool:
         return self.n < LOW_SAMPLE
 
-    def add(self, row: dict[str, Any]) -> None:
+    def add(self, row: Dict[str, Any]) -> None:
         self.n += 1
         if row["furthest_stage"] >= 1:
             self.screen += 1
@@ -38,14 +41,14 @@ class Group:
             self.interview += 1
 
 
-@dataclass
-class Stats:
-    overall: Group
-    by_variant: list[Group] = field(default_factory=list)
-    by_lang: list[Group] = field(default_factory=list)
-    by_route: list[Group] = field(default_factory=list)
-    pending: int = 0
-    discarded: int = 0
+class Stats(object):
+    def __init__(self, overall, by_variant=None, by_lang=None, by_route=None, pending=0, discarded=0):
+        self.overall = overall
+        self.by_variant = by_variant or []
+        self.by_lang = by_lang or []
+        self.by_route = by_route or []
+        self.pending = pending
+        self.discarded = discarded
 
 
 def is_pending(row: dict[str, Any], min_age: int, now: Optional[datetime] = None) -> bool:
@@ -64,8 +67,8 @@ def counted(rows: list[dict[str, Any]], min_age: int, now: Optional[datetime] = 
     return out, pending, discarded
 
 
-def _group(rows: list[dict], keyfn: Callable[[dict], str]) -> list[Group]:
-    groups: dict[str, Group] = {}
+def _group(rows: List[dict], keyfn: Callable[[dict], str]) -> List[Group]:
+    groups: Dict[str, Group] = {}
     for r in rows:
         k = keyfn(r)
         groups.setdefault(k, Group(k)).add(r)
@@ -108,4 +111,4 @@ def variant_usage(rows: list[dict[str, Any]], name: str, min_age: int = 14,
 def fmt_rate(count: int, n: int) -> str:
     if not n:
         return "-"
-    return f"{100 * count / n:.0f}% ({count}/{n})"
+    return "{:.0f}% ({}/{})".format(100 * count / n, count, n)

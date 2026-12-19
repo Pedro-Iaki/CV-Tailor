@@ -2,9 +2,9 @@
 
 CV Tailor turns a job posting into a tailored one-page CV PDF. It is built on one idea: **a language model is good at deciding which parts of your experience fit a job, and bad at describing that experience honestly.** So the model only chooses. It reads the posting, then selects and orders items from a master resume you wrote. Every word in the PDF comes from text a person checked.
 
-It runs as a Python CLI, as an MCP server that Claude Code or Claude Desktop can drive in plain language, and as a portable desktop app. It works with the Anthropic API or with a local model (Ollama, llama.cpp, LM Studio). A CV can be in one or two languages: English, Brazilian Portuguese, Spanish, French, German or Italian.
+It runs as a Python CLI, as an MCP server that Claude Code or Claude Desktop can drive in plain language, and as a portable desktop app. A CV can be in one or two languages: English, Brazilian Portuguese, Spanish, French, German or Italian.
 
-This README explains how it works and why it is built this way. Deeper design notes and known limitations are in [docs/DESIGN.md](docs/DESIGN.md).
+This README explains how it works and why it is built this way. Deeper design notes are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## The problem
 
@@ -52,8 +52,6 @@ Since the model can't reword anything, the master holds the alternatives instead
 
 - **Versions.** An item marked `alt_of: <id>` is another wording of an existing summary, bullet or skill category. The selector picks the one that fits the posting and never two versions of the same thing.
 - **Skill layouts.** Alternative skill categories form whole layouts, such as "by area" versus "hands-on plus working knowledge". A CV uses one layout and never mixes them.
-- **Headlines and descriptions.** A summary can bring its own headline. Alternative headlines (such as "Analytics Engineer") are offered only when the top of the posting names that role. Jobs and projects can have alternative description lines.
-- **Gating.** A project with `only_for_tags` is visible to the selector only when the posting mentions one of those tags.
 
 Languages are declared in the file (`languages: {primary: en, secondary: pt}`). The primary language is required on every item and is what the model reads. The secondary one may be missing on some items; a CV in that language leaves those items out instead of translating them. Fixed words (headings, month names) live in [templates/i18n.yaml](templates/i18n.yaml).
 
@@ -61,11 +59,9 @@ Languages are declared in the file (`languages: {primary: en, secondary: pt}`). 
 
 ### Starting a master
 
-A new user has no master yet, and the rule above means the tool can't write one for them. There are three ways in:
+A new user has no master yet, and the rule above means the tool can't write one for them. There are three ways in: the placeholder sample, an import from your own CV as a PDF, or a short form in the app.
 
-- **The sample.** The sample master is copied in the user's languages, with every text a visible placeholder. Placeholders aren't claims, but they shouldn't reach a CV either, so the app and `validate-master` keep counting and marking them ("sample text") until each one is replaced.
-- **An import from the user's own CV as a PDF.** The CV is the user's own writing, so its text can go into the master, but only as written. The model only sorts the PDF's text into fields, writes dates in the master's format and adds tags. Code then checks every text it returned against the PDF's text, ignoring only case, whitespace, hyphens and line breaks. Anything that isn't found word for word is left out and listed for the user. Nothing is translated: the PDF's language becomes the main one. Required parts the PDF lacks (a summary, say) become placeholders. If the PDF can't be read, has no text layer, the model is unavailable, or too little of the answer matches, the import fails with a message and writes nothing.
-- **A short form** that asks for the basics (name, a summary, jobs with a few bullets, education) in the user's own words.
+TODO: write up the PDF import.
 
 ### Variants and outcomes
 
@@ -88,22 +84,11 @@ Sometimes the right words aren't in the master. An optional, off-by-default feat
 - Promotion out of `unsafe_items` works only through `apply.py unsafe promote` in a terminal. There is deliberately no MCP tool for it, so a model driving the tool can never move its own claims into a CV.
 - In the desktop app's master editor, a model can draft alternative wordings of a bullet or summary. A draft only fills the edit form, drafts with numbers or names missing from the original are flagged, and the user saves the final text themselves, which makes it text they wrote.
 
-## Claude or a local model
+## Careful mode
 
-The pipeline talks to one interface. By default that is the Anthropic SDK. Setting `CV_LLM_BASE_URL` swaps in `LocalClient`, which mimics the same calls over any OpenAI-compatible server, so prompts, schemas and validation are shared and nothing leaves the machine.
+**Careful mode** trades time for better choices. Code first computes hints (items whose tags match, and optionally the posting line each item is closest to by embeddings). The model then writes a free-text analysis, makes the constrained selection with that analysis as context, and reviews it once. The free text only goes back to the model, never into the CV.
 
-Local servers enforce the schema with grammar-constrained decoding, which can express more than the Anthropic API accepts. Small models make predictable mistakes, so local runs use a **choice format** ([cvtailor/choices.py](cvtailor/choices.py)) that makes most of them impossible to express:
-
-- Bullets are ranked per job (`{id: rank}`, where 0 leaves a bullet out), so a bullet can't be listed twice.
-- Versions of one bullet become a single slot plus a separate pick of wording.
-- Conflicting skill categories are offered as whole layouts, so a mixed layout can't be written.
-- The answer opens with a short list of key requirements, a cheap scratchpad for models that think little.
-
-The answer is mapped back to plain ids by a fixed function that neither adds nor removes anything, then validated like any other selection.
-
-**Careful mode** trades time for better choices. Code first computes hints (items whose tags match, and optionally the posting line each item is closest to by embeddings). The model then writes a free-text analysis, makes the constrained selection with that analysis as context, and reviews it once. The free text only goes back to the model, never into the CV. Worked examples in `data/worked_examples.yaml` show the model the reasoning wanted. The desktop app offers three speeds: Fast, Careful, and Thorough (careful mode with the model thinking at length, on a longer context window).
-
-Choices can be judged on a local rating page (`apply.py rate`): each CV sits next to its posting and gets a blind 1-5 score, with the setup that made it revealed only after rating, and averages per setup.
+Choices can be judged on a local rating page (`apply.py rate`).
 
 ## Three front ends, one pipeline
 
@@ -111,9 +96,7 @@ Choices can be judged on a local rating page (`apply.py rate`): each CV sits nex
 
 - **CLI** ([apply.py](apply.py)): `new` takes a posting and needs no flags. Other commands re-render in another language, edit a selection by hand as annotated YAML, approve variants, record statuses and show stats. `python apply.py --help` lists them all.
 - **MCP server** ([cvtailor/mcp_server.py](cvtailor/mcp_server.py)): 16 tools over the same pipeline, so Claude can handle requests like "tailor my CV for this posting", "render #42 in Portuguese" or "which variant gets the most callbacks?". The tools take and return ids, never resume text. `update_selection` is the only way for Claude to change a CV, and it validates the new selection without trimming. Confirmations (same company, duplicate posting) are explicit parameters, so the model has to ask the user. The repository includes the Claude Code side: [.mcp.json](.mcp.json), [CLAUDE.md](CLAUDE.md) with the project rules, and a `/tailor` skill.
-- **Desktop app** ([cvtailor/desktop.py](cvtailor/desktop.py), [cvtailor/ui/index.html](cvtailor/ui/index.html)): a pywebview window with tabs for a new CV, past applications, the master (a CV builder and editor, with its history), rating, setup and settings. The master editor changes `master.yaml` with a round-trip YAML library that keeps comments and layout, validates every change before writing it, and keeps each version as a step (the newest 300). The **History** panel under the master list works like an image editor's: the current step is highlighted, and the steps you undid stay below it, greyed out. Undo and Redo (Ctrl+Z, Ctrl+Y) and a click on any step move between them without adding steps, and **Details** shows what a step changed (with the changed words marked). A new change made after an undo deletes the undone steps, and the app asks before it does. Rows can be selected with the mouse (Ctrl- and Shift-click) or keys (rebindable under **Keys**), ticked, moved or deleted together, and dragged to reorder; a multi-row move or delete is one undo step. On first start without a master, it offers the three ways in described in [Starting a master](#starting-a-master). The app can be built as a portable folder that keeps all data next to the executable.
-
-PDFs are printed by headless Edge or Chrome when one is found, with WeasyPrint as the fallback.
+- **Desktop app** ([cvtailor/desktop.py](cvtailor/desktop.py), [cvtailor/ui/index.html](cvtailor/ui/index.html)): a pywebview window with tabs for a new CV, past applications, the master (a CV builder and editor, with its history), rating, setup and settings. The app can be built as a portable folder that keeps all data next to the executable.
 
 ## Code map
 
@@ -122,8 +105,8 @@ PDFs are printed by headless Edge or Chrome when one is found, with WeasyPrint a
 | `schema.py` | Pydantic models for the master, selections, variants and meta |
 | `master.py`, `langs.py` | Load and validate the master; tag vocabulary and model index; supported languages |
 | `tags.py` | Deterministic tag extraction from a posting |
-| `llm.py`, `local_llm.py` | Prompts, schemas built from the master, caching, retry with errors; the OpenAI-compatible client |
-| `choices.py`, `careful.py` | The choice format for local models; careful mode |
+| `llm.py` | Prompts, schemas built from the master, caching, retry with errors |
+| `choices.py`, `careful.py` | The choice format; careful mode |
 | `validate.py` | Selection rules, reporting every error at once |
 | `route.py`, `variants.py` | Scoring against approved variants; variant hashes and states |
 | `render.py`, `trim.py` | HTML and PDF rendering; deterministic page fit |
@@ -131,8 +114,6 @@ PDFs are printed by headless Edge or Chrome when one is found, with WeasyPrint a
 | `generation.py`, `facts.py` | Opt-in drafted wording and its review; approved facts |
 | `db.py`, `stats.py` | SQLite with numbered migrations; callback rates |
 | `editor.py`, `master_edit.py` | Editing a selection as YAML; editing the master from the app, and writing a first one |
-| `master_history.py` | The master's history: saved states, the head, what each change did |
-| `pdf_import.py` | A first master from the user's CV as a PDF, keeping only text found in it |
 | `mcp_server.py`, `desktop.py`, `ratings.py` | MCP tools; desktop app; rating page |
 
 ## Trying it
@@ -149,7 +130,11 @@ python apply.py review-master            # style and consistency report on the m
 python apply.py render-file examples/selection.sample.json
 ```
 
-For real use, copy [.env.example](.env.example) to `.env` (an Anthropic API key, or `CV_LLM_BASE_URL` and a model name for a local server), write a first master with `python apply.py init-master` (the placeholder sample) or `python apply.py init-master --from-pdf my_cv.pdf`, make it yours, and run `python apply.py new job.txt`. `data/`, `output/` and `.env` hold personal data and are gitignored. PDF writing needs Edge or Chrome, or WeasyPrint with the Pango library from the operating system. The desktop app runs from source with `python cv_tailor_app.py`, and `build_portable.ps1` packages it.
+For real use, copy [.env.example](.env.example) to `.env`, write a first master with `python apply.py init-master`, make it yours, and run `python apply.py new job.txt`. `data/`, `output/` and `.env` hold personal data and are gitignored. The desktop app runs from source with `python cv_tailor_app.py`.
+
+## Configuration
+
+Settings are read from `.env` (see `.env.example`). Most of them can also be changed in the desktop app's Settings tab.
 
 ## Tests
 
@@ -158,7 +143,7 @@ python -m pytest
 CV_INTEGRATION=1 python -m pytest tests/test_integration.py   # optional, calls the real API
 ```
 
-The model is replaced by a fake client in every test except the gated integration test. Tests cover each master validation rule with passing and failing fixtures, selection validation, the choice format, routing, variant states, page fit, the MCP tools including their error paths, the master editor, the PDF import (a changed word or number is never kept, and a failed import writes nothing), and the trust boundary described above. PDF tests are skipped when their engine (WeasyPrint with Pango, or Edge/Chrome) isn't installed.
+The model is replaced by a fake client in every test except the gated integration test. Tests cover each master validation rule with passing and failing fixtures, selection validation, the choice format, routing, variant states, page fit, the MCP tools including their error paths, the master editor, the PDF import (a changed word or number is never kept, and a failed import writes nothing), and the trust boundary described above.
 
 ## License
 

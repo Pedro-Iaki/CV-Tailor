@@ -16,7 +16,6 @@ most of those mistakes impossible to express:
 
 decode() turns the answer back into a plain selection dict, a fixed mapping that
 neither adds nor removes ids. The result is validated like any other selection.
-Used only for local servers; the Anthropic path keeps the plain format.
 """
 
 from __future__ import annotations

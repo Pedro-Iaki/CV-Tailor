@@ -72,12 +72,10 @@ class Config:
     route_threshold: float
     pdf_name: str
     allow_generation: bool = False  # opt-in: LLM-drafted text, approved item by item
-    llm_base_url: str | None = None  # set: use a local OpenAI-compatible server instead of Anthropic
+    llm_base_url: str | None = None
     llm_api_key: str | None = None
     llm_timeout: float = 600.0
-    llm_reasoning: str | None = None  # local server only: reasoning_effort (low/medium/high)
-    # Local server only: output-token cap per call, thinking included. Keep it at most
-    # the server's context window minus the prompt (about 4.5k tokens).
+    llm_reasoning: str | None = None
     llm_max_tokens: int = 4096
     # Careful mode (careful.py): free-text analysis, selection, one review round.
     careful: bool = False
@@ -85,7 +83,7 @@ class Config:
     # model's default, which for Qwen means thinking on). None: same as llm_reasoning.
     careful_reasoning: str | None = None
     embed_model: str | None = None  # Ollama embedding model for relevance hints (optional)
-    pdf_engine: str = "auto"  # auto | browser (Edge/Chrome) | weasyprint
+    pdf_engine: str = "auto"
 
     @property
     def master_history_dir(self) -> Path:
@@ -103,15 +101,9 @@ class Config:
         data_dir = Path(os.environ.get("CV_DATA_DIR") or default_data)
         output_dir = Path(os.environ.get("CV_OUTPUT_DIR") or default_output)
         master = Path(os.environ.get("CV_MASTER") or data_dir / "master.yaml")
-        try:
-            threshold = float(os.environ.get("ROUTE_THRESHOLD") or 0.6)
-        except ValueError:
-            threshold = 0.6
+        threshold = float(os.environ.get("ROUTE_THRESHOLD") or 0.6)
         effort = os.environ.get("CV_EFFORT", "low").strip() or None
-        try:
-            timeout = float(os.environ.get("CV_LLM_TIMEOUT") or 600)
-        except ValueError:
-            timeout = 600.0
+        timeout = float(os.environ.get("CV_LLM_TIMEOUT") or 600)
         try:
             max_tokens = max(256, int(os.environ.get("CV_LLM_MAX_TOKENS") or 4096))
         except ValueError:

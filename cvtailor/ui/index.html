@@ -240,6 +240,7 @@ ins.hi{background:color-mix(in srgb,var(--ok) 24%,transparent);text-decoration:n
  </div>
 </div></section>
 
+<!-- TODO: note should go below the list on the right, with the 1-5 buttons stacked vertically next to it -->
 <section class="tab" id="tab-rate"><div class="rate">
  <div class="rateside">
   <div class="row"><b class="grow">CVs</b><span class="muted small" id="rateProgress"></span><button id="rateSummary" title="Mean rating per setup">Summary</button></div>
@@ -817,6 +818,7 @@ function catEditor(c){
 }
 // A job, project or education entry's own fields (new or existing). Short per-language
 // fields sit one under the other; a new job also takes its first bullet.
+// TODO translate button for the entry fields too (title, name, degree, institution, note, description lines) - reuse builder_translate
 function entryForm(kind, e){
   const key = e ? 'entry:' + e.id : 'newentry:' + kind, multi = LANGS.length > 1;
   const per = (f, label, val, area) => LANGS.map(l => {
@@ -1503,6 +1505,7 @@ $('bLeft').addEventListener('click', async e => {
     const orig = textsOf(it), codes = LANGS.map(l => l.code);
     if (sameTexts(v.texts, orig)) { toast('This is the same text as the original. Change it, or pick a draft.', 'bad'); return; }
     if (!(v.texts[codes[0]] || '').trim()) { toast(`Write the ${langName(codes[0])} text first.`, 'bad'); return; }
+    // TODO: don't ask this when the other language was just translated from it (see trSync)
     const same = codes.filter(c => (v.texts[c] || '').trim() && v.texts[c].trim() === (orig[c] || '').trim());
     if (same.length && !await ask(`Save with the original ${langName(same[0])}?`, `The ${langName(same[0])} text is still the original's.`, 'Save anyway')) return;
     const r = await edit('add', {kind: isSum ? 'summary' : 'bullet', parent: isSum ? null : it.owner, after: src,
@@ -1789,6 +1792,9 @@ async function rateIt(n){
   const idx = items.findIndex(i => i.key === cur); const next = items.slice(idx + 1).concat(items.slice(0, idx + 1)).find(i => !i.rating);
   if (next) showRate(next.key); else { showRate(cur); rateSummary(); toast('All CVs are rated.', 'ok'); }
 }
+// TODO "Train from feedback" button here? use the ratings + notes to tune what drives selection (prompts,
+// worked_examples.yaml, hints). Needs a strong model. Open: which files it may change, how changes get reviewed.
+// Only ever the selection, never CV text
 async function rateSummary(){
   const rows = await api('rate_summary'); $('ratePanes').style.display = 'none'; const c = $('rateSummaryCard'); c.style.display = '';
   c.innerHTML = '<div class="row"><h3 class="grow">Mean rating per setup</h3><button onclick="showRate(cur)">Back to the CV</button></div><table><tr><th>Setup</th><th>Rated</th><th>Mean</th><th>Ratings</th></tr>' +
@@ -1895,6 +1901,7 @@ function langFieldHtml(){
       Changing languages never deletes or translates text: items without the second language are left out of its CVs until you add it (the Master tab marks them).</div></div></div>`;
 }
 const langChoice = () => $('langPrimary') ? {primary: $('langPrimary').value, secondary: $('langSecondary').value || null} : null;
+// FIXME: Settings tab is empty the first time it's opened, the fields only show up after Save
 async function loadSettings(){
   await refreshState();
   SET = await api('get_settings'); SET.dirty = false; $('settingsFile').textContent = SET.file; $('settingsMsg').textContent = '';

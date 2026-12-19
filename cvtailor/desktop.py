@@ -38,20 +38,24 @@ UI_DIR = Path(__file__).resolve().parent / "ui"
 # in a collapsed section. The simple Quality and Engine choices below set several
 # advanced keys at once. Anything else in settings.env is kept as is.
 SETTINGS: dict[str, tuple[str, str, str, str]] = {
+    # TODO: hide this when a local model is selected
     "ANTHROPIC_API_KEY": ("Anthropic API key", "secret", "Only for the Anthropic API engine.", "simple"),
     "CV_PDF_NAME": ("PDF file name", "text", "{name}, {role}, {company}, {LANG}, {lang}", "simple"),
     "CV_ALLOW_GENERATION": ("Allow drafted wording", "bool", "Off by default; drafts need your approval one by one.", "simple"),
-    "CV_LLM_BASE_URL": ("Local model server", "text", "Ollama: http://localhost:11434/v1. Empty: use the Anthropic API.", "advanced"),
+    "CV_LLM_BASE_URL": ("Local model server", "text", "Ollama: http://localhost:11434/v1.", "advanced"),
     "CV_MODEL": ("Model", "text", "Name on the server, e.g. qwen3.5:35b-a3b.", "advanced"),
+    # TODO: do the reasoning fields still make sense next to fast / careful / thorough? the presets seem to override them
     "CV_LLM_REASONING": ("Reasoning (selection)", "choice:,none,low,medium,high",
                          "Qwen: none (fast). Empty: the model's default.", "advanced"),
+    # XXX only one real option here? check the presets that set it
     "CV_LLM_MODE": ("Default mode", "choice:,careful", "careful: analyse, select, review (slower, better).", "advanced"),
     "CV_LLM_CAREFUL_REASONING": ("Reasoning (careful analysis)", "choice:,none,low,medium,high,default",
                                  "Empty: same as selection. default: the model's own (Qwen thinks).", "advanced"),
+    # FIXME: bge-m3 is the default, not an example. Other help texts mix defaults and examples too
     "CV_LLM_EMBED_MODEL": ("Embedding model (hints)", "text", "Optional, e.g. bge-m3.", "advanced"),
     "CV_LLM_MAX_TOKENS": ("Max output tokens", "int", "Thinking included; at most the context window minus about 4.5k.", "advanced"),
     "CV_LLM_TIMEOUT": ("Timeout per call (s)", "int", "", "advanced"),
-    "CV_PDF_ENGINE": ("PDF engine", "choice:auto,browser,weasyprint", "auto: Edge/Chrome if found.", "advanced"),
+    "CV_PDF_ENGINE": ("PDF engine", "choice:auto,browser,weasyprint", "", "advanced"),
 }
 
 LOCAL_URL = "http://localhost:11434/v1"

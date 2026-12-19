@@ -25,11 +25,10 @@ flowchart LR
     CC["Claude Code /<br/>Claude Desktop"] -- "MCP over stdio" --> MCP["mcp_server.py<br/>16 tools"]
     CLI --> P["pipeline.py<br/>UI-free operations"]
     MCP --> P
-    P --> LLM["llm.py<br/>Anthropic SDK"]
-    LLM -. "CV_LLM_BASE_URL" .-> LOC["local_llm.py<br/>OpenAI-compatible server"]
+    P --> LLM["llm.py"]
     P --> VAL["validate.py"]
     P --> RT["route.py + variants.py"]
-    P --> RND["render.py + trim.py<br/>Jinja2 + WeasyPrint"]
+    P --> RND["render.py + trim.py"]
     P --> DB[("SQLite<br/>applications.db")]
     M[/"data/master.yaml"/] --> P
 ```
@@ -43,14 +42,12 @@ The CLI and the MCP server are two thin front ends over the same pipeline. `pipe
 | `master.py` | Load and validate the master; build the tag vocabulary and the LLM index |
 | `tags.py` | Deterministic tag extraction from a job description |
 | `llm.py` | Prompts, dynamic schemas, prompt caching, retry with errors |
-| `local_llm.py` | Same interface as the Anthropic client, over an OpenAI-compatible server (stdlib only) |
 | `validate.py` | Selection rules, reporting every error at once |
 | `route.py`, `variants.py` | Scoring against approved variants; variant hashes and states |
 | `render.py`, `trim.py` | HTML and PDF rendering; deterministic page fit |
 | `editor.py` | Selection editing as annotated YAML |
 | `generation.py` | Opt-in drafted wording, gated by item-by-item review |
 | `master_edit.py`, `pdf_import.py` | Editing the master from the app; a first master from the sample or from the user's CV as a PDF |
-| `master_history.py` | The master's history: a line of saved states with a head. Commands add a state (dropping undone ones, after a confirmation); undo, redo and a click on a state move the head |
 | `review.py` | The master reviewer: checks the master against `review_rules.yaml` and reports, never edits (see [REVIEWER.md](REVIEWER.md)) |
 | `db.py`, `stats.py` | SQLite with numbered migrations; callback rates |
 
@@ -138,7 +135,7 @@ Where approved text goes sets its trust level:
 
 Every draft, reply and comment is also kept in a `proposals` table as an audit trail.
 
-**Drafted versions in the Master tab.** "+ version" on a bullet or summary can also ask the model for up to 3 alternative wordings, guided by an optional note from the user, with a Regenerate button that asks for different ones. It uses the best local setup available: the 16k-context model with thinking on when it exists, otherwise the configured model. A draft only fills the edit form; nothing is written until the user saves the exact, possibly edited, text as an `alt_of` version in `master.yaml`, which makes it text the user wrote. Code flags each draft that contains numbers or names (capitalized words that don't start a sentence) missing from the item, its versions and, when the note asks to bring something in, the other items of the same entry. It catches added tools and figures, not vaguer embellishment such as "production-ready", so the user still reads every word. It is gated by the same `CV_ALLOW_GENERATION` switch, which the panel can turn on after a confirmation.
+**Drafted versions in the Master tab.** "+ version" on a bullet or summary can also ask the model for up to 3 alternative wordings, guided by an optional note from the user, with a Regenerate button that asks for different ones. A draft only fills the edit form; nothing is written until the user saves the exact, possibly edited, text as an `alt_of` version in `master.yaml`, which makes it text the user wrote. Code flags each draft that contains numbers or names (capitalized words that don't start a sentence) missing from the item, its versions and, when the note asks to bring something in, the other items of the same entry. It catches added tools and figures, not vaguer embellishment such as "production-ready", so the user still reads every word. It is gated by the same `CV_ALLOW_GENERATION` switch, which the panel can turn on after a confirmation.
 
 ## A first master
 
@@ -164,10 +161,6 @@ See [examples/master.example.yaml](../examples/master.example.yaml) for a full e
 
 `validate-master` checks the whole file and reports every error at once: unique ids, both languages present, valid tags and dates, consistent limits, and valid `alt_of` links. It also checks every saved variant against the current master.
 
-## Local models
-
-Setting `CV_LLM_BASE_URL` sends every call to an OpenAI-compatible server (Ollama, llama.cpp, LM Studio) instead of the Anthropic API. `LocalClient` mimics the part of the Anthropic client the code uses, so prompts, schemas, validation and retries are shared by both backends. Local servers enforce the schema with grammar-constrained decoding and accept array-length keywords that the Anthropic API rejects, so for local models the schema also carries the per-entry bullet limits. Prompt caching and the effort setting are Anthropic-only.
-
 ## Testing
 
 - The LLM is replaced by a fake client in every test, except one integration test that runs only with `CV_INTEGRATION=1`.
@@ -175,7 +168,6 @@ Setting `CV_LLM_BASE_URL` sends every call to an OpenAI-compatible server (Ollam
 - Selection validation, routing, variant states, page fit, duplicate checks, stats and the editor each have their own tests.
 - MCP tools are tested through the server, including the error paths.
 - The trust boundary is tested directly: sentinel strings placed in suggestions, unmatched requirements, company and role must never appear in the rendered CV, and every line of rendered HTML and PDF text must trace back to the master or the i18n file.
-- PDF tests (page count and text extraction) run when WeasyPrint can load Pango and are skipped otherwise.
 
 ## Out of scope
 
@@ -185,12 +177,3 @@ These were left out on purpose:
 - Scraping job sites, auto-submitting applications and browser automation.
 - Having a model judge which CV is better. Outcomes are tracked as callback rates instead.
 - Any path where model-written text reaches a CV without the user approving that exact text.
-
-## Known limitations
-
-- Removing a fact (`facts remove`) also breaks `render` and `approve` for applications whose stored selection uses it, until they are edited or regenerated. Variants that use it are correctly marked stale.
-- The number guard only catches digits. A rephrase that adds a spelled-out number or a new tool name keeps the `rephrase` label. The user still approves the exact text, so the core rule holds, but the label can mislead.
-- `regen` replaces the stored token counts instead of adding to them, and doesn't update `generated_ids`.
-- `approve` writes the variant file before updating the application row, so a failure in between leaves a variant without a matching row.
-- If meta extraction fails and the user leaves the company or role prompt empty, the application gets an empty name.
-- Dependencies are listed in both `requirements.txt` and `pyproject.toml`, and the package has no build system or console script.

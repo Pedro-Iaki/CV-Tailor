@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
-
-from pydantic import ValidationError
 
 from .master import item_index
 from .schema import TIERS, Master, Selection, Variant, skill_item_text, text_of
@@ -85,25 +84,26 @@ def check_variant(v: Variant, master: Master) -> tuple[str, list[str], list[str]
     return ("drifted" if changed else "ok"), [], changed
 
 
-def load_variant_file(path: Path, master: Master) -> LoadedVariant:
-    name = path.stem
-    try:
-        v = Variant.model_validate(json.loads(path.read_text(encoding="utf-8")))
-    except (OSError, json.JSONDecodeError, ValidationError) as e:
-        return LoadedVariant(name, path, "stale", None, [f"unreadable variant file: {str(e).splitlines()[0]}"])
+def load_variant_file(path, master):
+    f = open(path, encoding="utf-8")
+    v = Variant.model_validate(json.load(f))
+    f.close()
     state, reasons, changed = check_variant(v, master)
-    return LoadedVariant(v.name, path, state, v, reasons, changed)
+    return LoadedVariant(v.name, Path(path), state, v, reasons, changed)
 
 
-def load_variants(variants_dir: Path, master: Master) -> list[LoadedVariant]:
-    if not variants_dir.exists():
+def load_variants(variants_dir, master):
+    if not os.path.isdir(variants_dir):
         return []
-    return [load_variant_file(p, master) for p in sorted(variants_dir.glob("*.json"))]
+    names = sorted(n for n in os.listdir(variants_dir) if n.endswith(".json"))
+    return [load_variant_file(os.path.join(variants_dir, n), master) for n in names]
 
 
-def get_variant(variants_dir: Path, name: str, master: Master) -> Optional[LoadedVariant]:
-    p = variants_dir / f"{name}.json"
-    return load_variant_file(p, master) if p.exists() else None
+def get_variant(variants_dir, name, master):
+    p = os.path.join(variants_dir, "%s.json" % name)
+    if os.path.exists(p):
+        return load_variant_file(p, master)
+    return None
 
 
 def save_variant(variants_dir: Path, *, name: str, selection: Selection, job_tags: list[str],
@@ -117,7 +117,7 @@ def save_variant(variants_dir: Path, *, name: str, selection: Selection, job_tag
     variants_dir.mkdir(parents=True, exist_ok=True)
     path = variants_dir / f"{name}.json"
     if path.exists() and not replace:
-        raise VariantError(f"variant '{name}' already exists (use --replace to overwrite)")
+        raise VariantError("variant '%s' already exists (use --replace to overwrite)" % name)
     v = Variant(
         name=name,
         created_at=datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -126,7 +126,8 @@ def save_variant(variants_dir: Path, *, name: str, selection: Selection, job_tag
         selection=selection,
         item_hashes=compute_hashes(selection, master),
     )
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(v.model_dump(), indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    tmp = str(path) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(v.model_dump(), indent=2, ensure_ascii=False))
+    os.replace(tmp, path)
     return path

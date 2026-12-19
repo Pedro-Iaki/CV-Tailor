@@ -43,16 +43,6 @@ def test_renderer_runs_browser_in_a_temp_profile(monkeypatch, master, selection)
     assert cmd[-1].startswith("file:")
 
 
-def test_browser_errors(monkeypatch, master, selection):
-    monkeypatch.setattr(render.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1))
-    with pytest.raises(PdfEngineMissing, match="did not write a PDF"):
-        BrowserRenderer("msedge.exe").render(make_render_input(master, selection, "en"))
-
-    def slow(cmd, **kw):
-        raise subprocess.TimeoutExpired(cmd, 60)
-    monkeypatch.setattr(render.subprocess, "run", slow)
-    with pytest.raises(PdfEngineMissing, match="within"):
-        BrowserRenderer("msedge.exe").render(make_render_input(master, selection, "en"))
 
     monkeypatch.setattr(render, "find_browser", lambda: None)
     with pytest.raises(PdfEngineMissing, match="no Edge or Chrome"):

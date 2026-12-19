@@ -73,6 +73,7 @@ def parse_reply(text: str) -> tuple[bool, Optional[str]]:
 
 
 def numbers(text: str) -> set[str]:
+    # TODO: digits only. A spelled-out number ("three") or a new tool name still passes as a rephrase
     return {n.replace(",", ".") for n in NUM_RE.findall(text or "")}
 
 

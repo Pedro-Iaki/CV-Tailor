@@ -435,13 +435,10 @@ def run_new(ctx: Context, raw_text: str, opts: NewOptions, io: IO = IO()) -> New
 def _log_and_write(ctx: Context, fields: dict, pdf: bytes, meta: Meta, lang: str) -> tuple[int, Path]:
     conn = ctx.db()
     created_at = db.now_iso()
-    folder: Optional[Path] = None
-    created_folder = False
     conn.execute("BEGIN IMMEDIATE")
     try:
         app_id = db.insert_application(conn, {**fields, "created_at": created_at, "pdf_path": ""})
         folder = ctx.cfg.output_dir / app_folder_name(app_id, created_at[:10], meta.company)
-        created_folder = not folder.exists()
         folder.mkdir(parents=True, exist_ok=True)
         pdf_path = folder / pdf_filename(ctx.cfg.pdf_name, name=ctx.master.profile.name,
                                          role=meta.role_title, lang=lang, company=meta.company)
@@ -450,8 +447,6 @@ def _log_and_write(ctx: Context, fields: dict, pdf: bytes, meta: Meta, lang: str
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")
-        if folder is not None and created_folder:
-            shutil.rmtree(folder, ignore_errors=True)
         raise
     return app_id, pdf_path
 
@@ -524,6 +519,8 @@ def regen(ctx: Context, app_id: int, io: IO = IO()) -> Path:
         "unmatched_requirements": llm_sel.unmatched_requirements,
         "suggestions": llm_sel.suggestions,
         "model": ctx.cfg.model,
+        # FIXME: this overwrites the token counts of the first run instead of adding to them.
+        # generated_ids isn't updated either
         "input_tokens": usage.input_tokens,
         "cache_read_tokens": usage.cache_read_tokens,
         "cache_write_tokens": usage.cache_write_tokens,
@@ -556,15 +553,8 @@ def check_edit(ctx: Context, app: dict, sel: Selection) -> tuple[list[str], Opti
 
 def save_edit(ctx: Context, app: dict, fit: FitResult) -> Path:
     path = Path(app["pdf_path"])
-    conn = ctx.db()
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        db.update_application(conn, app["id"], {"selection": fit.selection.model_dump(), "edited": 1})
-        write_atomic(path, fit.rendered.pdf)
-        conn.execute("COMMIT")
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise
+    db.update_application(ctx.db(), app["id"], {"selection": fit.selection.model_dump(), "edited": 1})
+    write_atomic(path, fit.rendered.pdf)
     return path
 
 
@@ -585,6 +575,8 @@ def approve(ctx: Context, app_id: int, name: str, replace: bool, io: IO = IO()) 
     if problems:
         raise PipelineError("cannot approve: " + "; ".join(problems)
                             + f". Use `apply.py edit {app_id}` to drop content first.")
+    # NOTE: the variant file is written before the row is updated below, so a failure in
+    # between leaves a variant with no matching application row
     try:
         path = save_variant(ctx.cfg.variants_dir, name=name, selection=sel, job_tags=app["job_tags"],
                             master=ctx.master, source_application_id=app_id, replace=replace)

@@ -24,6 +24,8 @@ class Language:
     style: str = ""  # extra writing rule for drafted text in this language
 
 
+# TODO: many more languages (~30), plus a "custom" entry where the user types a 2-letter code.
+# schema._known_codes rejects unknown codes, and a custom one needs name/prompt/html/style + i18n fallbacks
 LANGUAGES: dict[str, Language] = {l.code: l for l in [
     Language("en", "English", "en", "English"),
     Language("pt", "Portuguese", "pt-BR", "Brazilian Portuguese",

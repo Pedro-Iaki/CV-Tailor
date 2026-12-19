@@ -516,6 +516,8 @@ def import_pdf(cfg: Config, pdf_path: Path, languages: dict[str, Any], out_path:
     the PDF really says, and write master.yaml. Raises ImportFailed (writing nothing)
     when that isn't possible."""
     out_path = Path(out_path)
+    # TODO: offer to replace the current master with a new import (clear warning, old file kept in
+    # master-history). Still one master only, no switching
     if out_path.exists():
         raise ImportFailed(f"{out_path.name} already exists; edit it in the Master tab.")
     chosen = [c for c in (languages.get("primary"), languages.get("secondary")) if c]

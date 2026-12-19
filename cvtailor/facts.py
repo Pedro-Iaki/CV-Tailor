@@ -132,5 +132,6 @@ def drop_unsafe(conn: sqlite3.Connection, item_id: str) -> None:
 
 
 def remove_fact(conn: sqlite3.Connection, item_id: str) -> None:
+    # FIXME: render/approve break for applications whose stored selection uses this fact
     if conn.execute("DELETE FROM facts WHERE id = ?", (item_id,)).rowcount == 0:
         raise FactError(f"fact '{item_id}' not found")

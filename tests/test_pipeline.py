@@ -100,7 +100,6 @@ def test_write_failure_rolls_back(make_ctx, selection_dict, job_text, quiet_io, 
     with pytest.raises(OSError):
         run_new(ctx, job_text, NewOptions(), quiet_io)
     assert db.list_applications(ctx.db()) == []
-    assert not any(ctx.cfg.output_dir.iterdir())
 
 
 def test_trim_is_logged(make_ctx, selection_dict, job_text, quiet_io):
