@@ -351,6 +351,30 @@ Style:
 """
 
 
+TRANSLATE_SYSTEM_PROMPT = """You translate ONE item of a candidate's resume (a bullet, summary, headline or
+description line) from {src} to {dst}. The candidate reads the translation, may edit
+it, and saves the exact text themselves; nothing you write is used otherwise.
+
+Rules:
+- Say exactly what the original says. Never add, drop or change a fact, number, tool,
+  technology, company, team size, result or scope. Don't improve, shorten or
+  embellish it.
+- Keep names of tools, technologies, products and companies as written.
+- Keep every number and unit; only the decimal or thousands separator may follow
+  the target language.
+- Natural resume style in {dst}: the same tense and voice as the original, no first
+  person pronoun unless the original has one, no filler.{style}
+- If examples of the candidate's own translations are given, follow their
+  terminology and voice.
+- "translation": the translated text only, without quotes or notes.
+"""
+
+
+def build_translate_schema() -> dict[str, Any]:
+    return {"type": "object", "properties": {"translation": {"type": "string"}},
+            "required": ["translation"], "additionalProperties": False}
+
+
 def build_versions_schema(n: int, langs: list[str] = ("en", "pt")) -> dict[str, Any]:
     props = {**_texts_props(list(langs)), "note": {"type": "string"}}
     draft = {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
@@ -485,6 +509,22 @@ class LLM:
                           max_tokens=max_tokens, reasoning=reasoning)
         return _text_of(resp).strip(), Usage.from_response(resp)
 
+    def extract(self, system: str, user: str, schema: dict[str, Any], max_tokens: int = 12000,
+                reasoning: Optional[str] = None,
+                on_text: Optional[Callable[[str], None]] = None) -> tuple[dict[str, Any], Usage]:
+        """One structured call with the caller's schema (the PDF import). The answer is
+        returned raw; the caller checks every value before using it."""
+        resp = self._call(system=[{"type": "text", "text": system}], user=user, schema=schema,
+                          max_tokens=max_tokens, reasoning=reasoning, on_text=on_text)
+        usage = Usage.from_response(resp)
+        try:
+            data = json.loads(_text_of(resp))
+        except json.JSONDecodeError as e:
+            raise LLMError(f"the answer was not valid JSON: {e}") from None
+        if not isinstance(data, dict):
+            raise LLMError("the answer was not a JSON object")
+        return data, usage
+
     def select(self, job_text: str, master: Master, context: str = "") -> tuple[LLMSelection, Usage]:
         """Select content by id. Validates, retries once with the errors, then aborts.
         `context` (careful mode: hints, analysis, review) follows the job description."""
@@ -600,6 +640,25 @@ class LLM:
         except json.JSONDecodeError as e:
             raise LLMError(f"draft response was not valid JSON: {e}") from None
         return list(data.get("drafts") or [])[:n], usage
+
+    def translate(self, text: str, src: str, dst: str, examples: list[tuple[str, str]] = (),
+                  reasoning: Optional[str] = None, max_tokens: int = 4000) -> tuple[str, Usage]:
+        """Translate one item's text. Returned raw; generation.translate_text checks it."""
+        system = TRANSLATE_SYSTEM_PROMPT.format(src=prompt_name(src), dst=prompt_name(dst),
+                                                style=_style_lines([dst]))
+        user = ""
+        if examples:
+            user += "EXAMPLES OF THE CANDIDATE'S OWN TRANSLATIONS:\n" + "\n".join(
+                f"- {src}: {a}\n  {dst}: {b}" for a, b in examples) + "\n\n"
+        user += f"TEXT TO TRANSLATE ({src} -> {dst}):\n{text}"
+        resp = self._call(system=[{"type": "text", "text": system}], user=user,
+                          schema=build_translate_schema(), max_tokens=max_tokens, reasoning=reasoning)
+        usage = Usage.from_response(resp)
+        try:
+            data = json.loads(_text_of(resp))
+        except json.JSONDecodeError as e:
+            raise LLMError(f"translation response was not valid JSON: {e}") from None
+        return str(data.get("translation") or "") if isinstance(data, dict) else "", usage
 
 
 def _is_structured_output_unsupported(e: Exception) -> bool:

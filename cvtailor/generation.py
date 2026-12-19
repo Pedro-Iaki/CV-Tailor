@@ -593,3 +593,75 @@ def draft_versions(ctx: Context, item_id: str, note: str = "", previous: Optiona
     if not out:
         raise GenerationError("the model returned no usable drafts; try again or change the note")
     return out
+
+
+# ---------------------------------------------------------------- translating one text (Master tab)
+# The translation only fills the edit form's box for the other language; the user checks
+# it and saves the exact text, like a drafted version. Numbers and names that the
+# original doesn't contain are flagged.
+
+def _translation_examples(master: Master, ref: str, src: str, dst: str, text: str,
+                          k: int = 6) -> list[tuple[str, str]]:
+    """Up to k of the user's own src/dst pairs near the item (its entry's bullets, or
+    the summaries), for terminology and voice."""
+    idx = item_index(master)
+    it = idx.get(ref)
+    if it is not None and it.kind in ("bullet", "description") and it.parent in idx:
+        group = list(idx[it.parent].obj.bullets)
+    elif it is not None and it.kind in ("job", "project", "education"):
+        group = list(it.obj.bullets)
+    else:
+        group = list(master.summaries)
+    pairs = []
+    for x in group:
+        a, b = (x.texts.get(src) or "").strip(), (x.texts.get(dst) or "").strip()
+        if a and b and a != b and a != text:
+            pairs.append((a, b))
+    return pairs[:k]
+
+
+def _parts(text: str) -> list[str]:
+    """Words split at / . - too, so "TB/dia" from "TB/day" isn't flagged as a new name."""
+    return [p for w in _NAME_RE.findall(text or "") for p in re.split(r"[/.\-]+", w) if p]
+
+
+def _name_parts(text: str) -> set[str]:
+    """_names, per part: the capitalised parts of words that don't start a sentence."""
+    out = set()
+    for sentence in re.split(r"(?<=[.!?:;])\s+", text or ""):
+        for w in _NAME_RE.findall(sentence)[1:]:
+            out |= {p.lower() for p in _parts(w) if any(c.isupper() for c in p)}
+    return out
+
+
+def translate_text(ctx: Context, text: str, src: str, dst: str, ref: str = "",
+                   io: IO = IO()) -> dict[str, Any]:
+    """Translate one text from src to dst: {"text", "warnings"}. Writes nothing."""
+    ensure_enabled(ctx)
+    master = ctx.master
+    text = " ".join(str(text or "").split())
+    if src not in master.langs or dst not in master.langs or src == dst:
+        raise GenerationError(f"can't translate from '{src}' to '{dst}': the CV languages are "
+                              + ", ".join(master.langs))
+    if not text:
+        raise GenerationError(f"the {lang_name(src)} text is empty")
+    llm, label, reasoning, max_tokens = drafting_llm(ctx)
+    io.out(f"Translating with {label}...")
+    started = time.monotonic()
+    try:
+        raw, usage = llm.translate(text, src, dst, _translation_examples(master, ref, src, dst, text),
+                                   reasoning=reasoning, max_tokens=max_tokens)
+    except LLMError as e:
+        raise GenerationError(str(e)) from None
+    io.out(f"{usage.output_tokens} tokens in {time.monotonic() - started:.0f} s")
+    out = " ".join(raw.split()).strip().strip('"“”')
+    if not out:
+        raise GenerationError("the model returned an empty translation; try again")
+    warnings = []
+    extra = numbers(out) - numbers(text)
+    if extra:
+        warnings.append("numbers not in the original: " + ", ".join(sorted(extra)))
+    new = sorted(_name_parts(out) - {p.lower() for p in _parts(text)})
+    if new:
+        warnings.append("names not in the original: " + ", ".join(new))
+    return {"text": out, "warnings": warnings}

@@ -111,3 +111,36 @@ def test_local_client_streams_the_answer(monkeypatch):
     assert sent["stream"] is True and sent["reasoning_effort"] == "none"
     assert drafts == [GOOD] and usage.output_tokens == 7
     assert seen[-1] == answer and len(seen) == 3 and seen[0] == pieces[0]
+
+
+# ---------------------------------------------------------------- translating the form's text
+
+EN = "Built Databricks pipelines in PySpark processing 2 TB/day of payment events."
+PT = "Construí pipelines no Databricks em PySpark processando 2 TB/dia de eventos de pagamento."
+
+
+def test_translation_needs_the_opt_in(make_ctx):
+    with pytest.raises(GenerationError, match="disabled"):
+        generation.translate_text(make_ctx(), EN, "en", "pt")
+
+
+def test_translation_is_checked_and_uses_the_entrys_own_pairs(make_ctx):
+    client = FakeClient(translations=[f'"{PT}"', "Construí pipelines no Databricks com Snowflake para 3 TB/dia."])
+    ctx = make_ctx(client=client, allow_generation=True)
+    out = generation.translate_text(ctx, EN, "en", "pt", ref="acme-dbx-pipeline-01")
+    assert out == {"text": PT, "warnings": []}  # quotes stripped
+    user = client.calls[0]["messages"][0]["content"]
+    assert "TEXT TO TRANSLATE (en -> pt)" in user and EN in user
+    assert "EXAMPLES OF THE CANDIDATE'S OWN TRANSLATIONS" in user  # the job's other bullets
+    bad = generation.translate_text(ctx, EN, "en", "pt", ref="new-thing")
+    assert any("3" in w for w in bad["warnings"]) and any("snowflake" in w for w in bad["warnings"])
+
+
+def test_translation_rejects_bad_input(make_ctx):
+    ctx = make_ctx(client=FakeClient(), allow_generation=True)
+    with pytest.raises(GenerationError, match="empty"):
+        generation.translate_text(ctx, "  ", "en", "pt")
+    with pytest.raises(GenerationError, match="can't translate"):
+        generation.translate_text(ctx, EN, "en", "en")
+    with pytest.raises(GenerationError, match="can't translate"):
+        generation.translate_text(ctx, EN, "en", "de")
