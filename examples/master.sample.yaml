@@ -1,0 +1,246 @@
+# Sample master resume: the app's starting point. Every text is a placeholder:
+# "(...)" says what goes there, and "Lorem ipsum" stands in for your own words.
+# Replace them in the app's Master tab (or here), add or remove items, and every CV
+# is picked from what you write. Until a placeholder is replaced, it can end up on a CV.
+#
+# How this file is organized (none of it is required, but it keeps a big file readable):
+# - Ids are <owner prefix>-<topic>-<NN>; another version of an item adds a letter
+#   (main-01b is a version of main-01). Ids are never shown on a CV.
+# - Tags are a few lowercase words saying what an item shows (hyphens inside a tag).
+#   They match items to a job posting, so use the words postings in your field use.
+# - alt_of marks another version of an item: a CV never shows both, and the one that
+#   fits the posting is picked. Versions sit right under the items they replace.
+# - Comments say why an item, tag or limit exists, so later edits keep the reason.
+
+# The CV's languages (codes: en, pt, es, fr, de, it). Every text below is keyed by them.
+# secondary: null makes a one-language master.
+languages: { primary: en, secondary: pt }
+
+profile:
+  name: "(Your Name)"
+  headline: { en: "(Your target role)", pt: "(Seu cargo-alvo)" }
+  # Other lines under the name, picked only when the posting's own title is that role.
+  headline_alts:
+    - { id: hl-alt-1, tags: [second-role], en: "(Another role you apply for)", pt: "(Outro cargo para o qual você se candidata)" }
+  email: "you@example.com"
+  phone: "(+00 00 00000-0000)"
+  location: "(City, Country)"
+  links:
+    # label is the visible text; the PDF links it to url
+    - { label: "(linkedin.com/in/you)", url: "https://linkedin.com/in/you" }
+    - { label: "(github.com/you)", url: "https://github.com/you" }
+
+summaries:
+  # Write one summary per kind of role you apply for; the CV picks the best fit.
+  - id: sum-main
+    tags: [main-field, main-skill, second-skill]
+    en: "(Summary for your main kind of role: who you are professionally, your years of experience, your strongest result, and what you focus on now.) Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."
+    pt: "(Resumo para o seu principal tipo de vaga: quem você é profissionalmente, seus anos de experiência, seu melhor resultado e no que você foca hoje.) Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."
+  - id: sum-focus
+    # Tags only for what sets it apart from sum-main, so general postings keep that one.
+    tags: [second-role, niche-skill]
+    en: "(Summary for a second kind of role, leading with the experience that role asks for.) Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."
+    pt: "(Resumo para um segundo tipo de vaga, começando pela experiência que essa vaga pede.) Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."
+
+projects:
+  - id: proj-main
+    name:
+      en: "(Project name: what it is in a few words)"
+      pt: "(Nome do projeto: o que ele é em poucas palavras)"
+    tags: [main-field, main-skill, tool-one]
+    start: "2025-01"
+    end: "2025-06"
+    links:
+      - label: { en: "Code", pt: "Código" }
+        url: "https://github.com/you/project"
+    description:
+      en: "(One line of context: what the project does and for whom.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+      pt: "(Uma linha de contexto: o que o projeto faz e para quem.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+    description_alts:
+      - id: main-desc-alt
+        tags: [niche-skill]
+        alt_of: main-03   # this version already says what that bullet says
+        en: "(Another version of the context line, for postings that care about a different side of the project.) Lorem ipsum dolor sit amet."
+        pt: "(Outra versão da linha de contexto, para vagas que valorizam outro lado do projeto.) Lorem ipsum dolor sit amet."
+    bullets:
+      # A bullet says what you built or did, how, and the result, with a number if you have one.
+      - id: main-01
+        tags: [main-skill, tool-one]
+        en: "(What you built, with which tools, and its scale.) Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor."
+        pt: "(O que você construiu, com quais ferramentas, e a escala.) Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor."
+      - id: main-02
+        tags: [second-skill, tool-two]
+        en: "(A design decision and why it made the result reliable.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(Uma decisão de projeto e por que ela tornou o resultado confiável.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+      - id: main-03
+        tags: [niche-skill]
+        en: "(A visible outcome: who used it, or what it showed.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(Um resultado visível: quem usou, ou o que ele mostrou.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+      - id: main-04
+        tags: [testing, quality]
+        en: "(How you tested or checked it.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(Como você testou ou verificou.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+      # Shorter versions of the bullets above
+      - id: main-01b
+        alt_of: main-01
+        tags: [main-skill, tool-one]
+        en: "(A shorter version of the first bullet.) Lorem ipsum dolor sit amet."
+        pt: "(Uma versão mais curta do primeiro bullet.) Lorem ipsum dolor sit amet."
+
+  - id: proj-side
+    name:
+      en: "(Side project name)"
+      pt: "(Nome do projeto paralelo)"
+    tags: [niche-skill, tool-three]
+    # Only offered when the posting mentions one of these tags.
+    only_for_tags: [niche-skill]
+    description:
+      en: "(One line on what it is; this project only shows for postings that mention its tags.) Lorem ipsum dolor sit amet."
+      pt: "(Uma linha sobre o que ele é; este projeto só aparece para vagas que citam suas tags.) Lorem ipsum dolor sit amet."
+    bullets:
+      - id: side-01
+        tags: [niche-skill, tool-three]
+        en: "(What you did and the result.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(O que você fez e o resultado.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+
+jobs:
+  # Every job shows on every CV, with the bullets that fit the posting best.
+  - id: job-current
+    company: "(Company name)"
+    title: { en: "(Job title)", pt: "(Cargo)" }
+    start: "2022-01"
+    end: null   # null: you work here now
+    location: "(City or Remote)"
+    description:
+      en: "(One line on what the company does, so a reader knows the context.) Lorem ipsum dolor sit amet."
+      pt: "(Uma linha sobre o que a empresa faz, para dar contexto a quem lê.) Lorem ipsum dolor sit amet."
+    bullets:
+      - id: cur-01
+        tags: [main-skill, tool-one]
+        en: "(Your biggest result here: what you did and what changed, with a number.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(Seu maior resultado aqui: o que você fez e o que mudou, com um número.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+      - id: cur-02
+        tags: [second-skill, tool-two]
+        en: "(Something you built or owned.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(Algo que você construiu ou pelo qual foi responsável.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+      - id: cur-03
+        tags: [leadership]
+        en: "(Something you led or improved for the team.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(Algo que você liderou ou melhorou para o time.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+      - id: cur-04
+        tags: [niche-skill]
+        en: "(A result that matters for your second kind of role.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(Um resultado que importa para o seu segundo tipo de vaga.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+      # Alternative versions of the bullets above
+      - id: cur-01b
+        alt_of: cur-01
+        tags: [main-skill, second-role]
+        en: "(The same result, told for your second kind of role.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(O mesmo resultado, contado para o seu segundo tipo de vaga.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+
+  - id: job-previous
+    company: "(Previous company name)"
+    title: { en: "(Previous job title)", pt: "(Cargo anterior)" }
+    start: "2019-03"
+    end: "2021-12"
+    bullets:
+      - id: prev-01
+        tags: [main-skill]
+        en: "(What you did and the result.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(O que você fez e o resultado.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+      - id: prev-02
+        tags: [tool-two]
+        en: "(Another result, ideally with a number.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        pt: "(Outro resultado, de preferência com um número.) Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+
+  - id: job-freelance
+    # No company: freelance work and similar.
+    title: { en: "(Freelance role)", pt: "(Atuação como freelancer)" }
+    start: "2018-01"
+    end: "2019-02"
+    bullets:
+      - id: free-01
+        tags: [main-field]
+        en: "(The kind of work and clients, in one line.) Lorem ipsum dolor sit amet."
+        pt: "(O tipo de trabalho e de clientes, em uma linha.) Lorem ipsum dolor sit amet."
+      - id: free-02
+        tags: [tool-one]
+        en: "(One concrete delivery.) Lorem ipsum dolor sit amet."
+        pt: "(Uma entrega concreta.) Lorem ipsum dolor sit amet."
+
+education:
+  - id: edu-current
+    institution: "(School)"
+    degree: { en: "(Degree you are studying for)", pt: "(Curso que você está fazendo)" }
+    start: "2025-02"
+    end: "2026-12"
+    expected: true   # the end date is planned
+    bullets:   # optional detail lines, shown in italics when selected
+      - id: edu-coursework-01
+        tags: [niche-skill]
+        en: "(Coursework: subject, subject, subject.)"
+        pt: "(Disciplinas: matéria, matéria, matéria.)"
+  - id: edu-degree
+    institution: "(University)"
+    degree: { en: "(Degree)", pt: "(Graduação)" }
+    note: { en: "(Honours or award, year)", pt: "(Prêmio ou distinção, ano)" }
+    start: "2014-02"
+    end: "2018-12"
+
+# Two alternative layouts of the same skills:
+# - by area: the hands_on categories skills-area-1 and skills-area-2
+# - by level: skills-hands-on-flat plus skills-working-flat
+# alt_of keeps a CV from mixing them, and lets a skill appear in both layouts.
+# Categories in working/familiar render as one "Working knowledge: ..." or
+# "Familiar with: ..." line; languages always come last.
+skills:
+  hands_on:
+    - id: skills-area-1
+      category: { en: "(Skill area)", pt: "(Área de competência)" }
+      items: ["(Skill 1)", "(Skill 2)", "(Tool 1)", "(Tool 2)"]
+    - id: skills-area-2
+      category: { en: "(Another skill area)", pt: "(Outra área de competência)" }
+      items: ["(Skill 3)", "(Tool 3)", { en: "(A skill written differently per language)", pt: "(Uma competência escrita de outro jeito em cada idioma)" }]
+    - id: skills-hands-on-flat
+      alt_of: [skills-area-1, skills-area-2]
+      category: { en: "Hands-on", pt: "Experiência prática" }
+      # The same skills on one line, most important first; a CV can drop or reorder them.
+      items: ["(Skill 1)", "(Tool 1)", "(Skill 2)", "(Skill 3)", "(Tool 2)", "(Tool 3)"]
+  working:
+    - id: skills-working-flat
+      # Only part of the by-level layout, so it never goes with a by-area line.
+      # That layout exists to show this line, so it is required there.
+      alt_of: [skills-area-1, skills-area-2]
+      required: true
+      min_items: 2
+      category: { en: "Working knowledge", pt: "Conhecimento funcional" }
+      items: ["(Skill you know less well)", "(Tool you have used a little)"]
+    - id: skills-working-area
+      # The same line for the by-area layout.
+      alt_of: [skills-hands-on-flat, skills-working-flat]
+      category: { en: "Working knowledge", pt: "Conhecimento funcional" }
+      items: ["(Skill you know less well)", "(Tool you have used a little)"]
+  languages:
+    - id: skills-languages
+      category: { en: "Languages", pt: "Idiomas" }
+      items:
+        - { en: "(Native language) (native)", pt: "(Idioma nativo) (nativo)" }
+        - { en: "(Other language) (level)", pt: "(Outro idioma) (nível)" }
+
+# Extra phrases that make a posting match a tag. A tag already matches itself, with
+# hyphens matching spaces ("main-field" matches "main field").
+tag_aliases:
+  main-field: ["(another name for your field)", "(the same in your second language)"]
+  testing: ["unit tests", "testes"]
+
+limits:
+  min_bullets_per_job: 2        # every job shows at least this many bullets
+  max_bullets_per_job: 4
+  max_bullets_per_project: 4
+  max_total_bullets: 14         # job, project and education lines together
+  max_projects: 2
+  max_pages: 1
+
+# Order of sections on the page; leave one out to hide it.
+layout:
+  sections: [summary, experience, projects, education, skills]

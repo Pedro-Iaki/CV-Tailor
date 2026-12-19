@@ -180,7 +180,26 @@ def test_builder_edit_undo_and_delete_confirm(bdesk, selection_dict, job_text):
     bad = bdesk.builder_edit("update", {"id": "acme-delta-02", "changes": {"tags": ""}})
     assert not bad["ok"] and bad["errors"]
     r = bdesk.builder_edit("undo", {})
-    assert r["ok"] and r["undo"] == 0
+    assert r["ok"] and r["undo"] == 0 and r["redo"]
+    # the History panel: the undone state stays after the head, greyed out
+    h = bdesk.master_history()
+    assert [(row["command"], row["pos"]) for row in h["rows"]] == [("Start", "head"), ("Edit", "future")]
+    d = bdesk.master_history_detail(h["rows"][1]["stamp"])
+    assert d["ok"] and d["changes"][0]["fields"][0]["new"] == "Migrated 40 tables."
+    assert not bdesk.master_history_detail("../x")["ok"]
+    r = bdesk.builder_edit("goto", {"stamp": h["rows"][1]["stamp"]})
+    assert r["ok"] and r["undo"] == 1 and not r["redo"]
+    assert next(b for b in r["master"]["jobs"][0]["bullets"] if b["id"] == "acme-delta-02")["en"] == "Migrated 40 tables."
+    assert bdesk.builder_edit("undo", {})["ok"]
+    # a change now would drop the undone state: it asks first
+    other = {"id": "acme-delta-02", "changes": {"en": "Other."}}
+    r = bdesk.builder_edit("update", other)
+    assert r == {"ok": False, "erase": 1, "steps": ["Edit: Changed bullet acme-delta-02 (en)"]}
+    assert bdesk.builder_edit("redo", {})["ok"]  # moving the head drops nothing, so it doesn't ask
+    assert bdesk.builder_edit("undo", {})["ok"]
+    r = bdesk.builder_edit("update", {**other, "erase_ok": True})
+    assert r["ok"] and r["undo"] == 1 and not r["redo"]
+    assert [row["command"] for row in bdesk.master_history()["rows"]] == ["Start", "Edit"]
     # an item used by an application asks first
     assert wait(bdesk, bdesk.new_cv(job_text, {"lang": "en"}))["error"] is None
     r = bdesk.builder_edit("delete", {"id": "acme-delta-02"})
@@ -189,6 +208,53 @@ def test_builder_edit_undo_and_delete_confirm(bdesk, selection_dict, job_text):
     assert r["ok"] and "acme-delta-02" not in {b["id"] for b in r["master"]["jobs"][0]["bullets"]}
     loaded = bdesk.builder_from_app(1)
     assert loaded["selection"]["summary_id"] == selection_dict["summary_id"]
+
+
+def test_builder_make_main_keeps_applications(bdesk, selection_dict, job_text):
+    r = bdesk.builder_edit("add", {"kind": "bullet", "parent": "job-acme", "after": "acme-delta-02",
+                                   "data": {"id": "acme-delta-02v", "alt_of": ["acme-delta-02"], "en": "Moved 40 tables to Delta.",
+                                            "pt": "Migrei 40 tabelas para Delta.", "tags": "delta"}})
+    assert r["ok"]
+    assert wait(bdesk, bdesk.new_cv(job_text, {"lang": "en"}))["error"] is None
+    before = bdesk.builder_from_app(1)["selection"]
+    r = bdesk.builder_edit("makemain", {"id": "acme-delta-02v"})
+    assert r["ok"] and r["undo"] == 2
+    bs = {b["id"]: b for b in r["master"]["jobs"][0]["bullets"]}
+    assert bs["acme-delta-02v"]["alt_of"] == [] and bs["acme-delta-02"]["alt_of"] == ["acme-delta-02v"]
+    assert "acme-delta-02v" in r["conflicts"]["acme-delta-02"]
+    assert bdesk.builder_from_app(1)["selection"] == before
+    assert bdesk.builder_preview(before, "en")["errors"] == []  # the stored CV still validates
+    bad = bdesk.builder_edit("makemain", {"id": "acme-delta-02v"})
+    assert not bad["ok"] and "already a main item" in bad["errors"][0]
+
+
+def test_builder_reorder_and_delete_many(bdesk, job_text):
+    ids = [b["id"] for b in bdesk.builder_state()["master"]["jobs"][0]["bullets"]]
+    r = bdesk.builder_edit("reorder", {"ids": ids[::-1]})
+    assert r["ok"] and r["undo"] == 1 and [b["id"] for b in r["master"]["jobs"][0]["bullets"]] == ids[::-1]
+    assert not bdesk.builder_edit("reorder", {"ids": ids[1:]})["ok"]
+    assert wait(bdesk, bdesk.new_cv(job_text, {"lang": "en"}))["error"] is None
+    used = bdesk.builder_from_app(1)["selection"]["bullets"]["job-acme"]
+    r = bdesk.builder_edit("deletemany", {"ids": [used[0], "acme-streaming-06"]})
+    assert r == {"ok": False, "confirm": [1]}
+    r = bdesk.builder_edit("deletemany", {"ids": [used[0], "acme-streaming-06"], "force": True})
+    assert r["ok"] and r["undo"] == 2
+    assert not {used[0], "acme-streaming-06"} & {b["id"] for b in r["master"]["jobs"][0]["bullets"]}
+
+
+def test_builder_picks_round_trip(bdesk, selection_dict):
+    assert bdesk.builder_picks() is None
+    picks = {"selection": selection_dict, "lang": "pt", "app_id": None, "dirty": True}
+    assert bdesk.builder_save_picks(picks) is True
+    assert bdesk.builder_picks() == picks
+    bdesk._picks_path().write_text("{broken", encoding="utf-8")
+    assert bdesk.builder_picks() is None
+    assert bdesk.builder_picks("default") is None  # the user's default is a separate file
+    bdesk.builder_save_picks({"selection": selection_dict}, "default")
+    assert bdesk.builder_picks("default") == {"selection": selection_dict} and bdesk.builder_picks() is None
+    assert bdesk.builder_picks("../x") is None
+    with pytest.raises(ValueError):
+        bdesk.builder_save_picks({"selection": {}}, "../x")
 
 
 def test_settings_have_layers_and_presets(tmp_path, monkeypatch):
@@ -223,3 +289,15 @@ def test_quality_presets_per_run(make_ctx):
     assert with_quality(anthropic, "thorough") is anthropic
     assert current_quality(dict(PRESETS["quality"]["careful"])) == "careful"
     assert current_quality({"CV_MODEL": "something"}) == "custom"
+
+
+def test_page_cache_cleared_but_local_storage_kept(tmp_path):
+    from cvtailor.desktop import _clear_page_cache
+    profile = tmp_path / "webview" / "EBWebView" / "Default"
+    for d in ("Cache/Cache_Data", "Code Cache/js", "Local Storage/leveldb"):
+        (profile / d).mkdir(parents=True)
+        (profile / d / "f").write_text("x")
+    _clear_page_cache(tmp_path / "webview")
+    assert not (profile / "Cache").exists() and not (profile / "Code Cache").exists()
+    assert (profile / "Local Storage" / "leveldb" / "f").exists()
+    _clear_page_cache(tmp_path / "missing")  # first start: nothing there yet

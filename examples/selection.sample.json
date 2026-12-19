@@ -1,0 +1,16 @@
+{
+  "summary_id": "sum-main",
+  "bullets": {
+    "job-current": ["cur-01", "cur-02", "cur-03"],
+    "job-previous": ["prev-01", "prev-02"],
+    "job-freelance": ["free-01", "free-02"],
+    "proj-main": ["main-01", "main-02", "main-04"],
+    "edu-current": ["edu-coursework-01"]
+  },
+  "project_ids": ["proj-main"],
+  "skill_category_order": {
+    "hands_on": ["skills-hands-on-flat"],
+    "working": ["skills-working-flat"],
+    "languages": ["skills-languages"]
+  }
+}

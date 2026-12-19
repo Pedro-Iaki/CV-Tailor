@@ -70,6 +70,8 @@ pre.job{margin:0;white-space:pre-wrap;overflow:auto;background:var(--panel);bord
 .wsteps{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}.wsteps span{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
 .wsteps span.on{border-color:var(--accent);color:var(--ink);font-weight:600}.wsteps span.done{color:var(--ok)}
 .wiz label.small{display:grid;gap:3px}.wiz input[type=text]{width:100%}.wiz textarea{min-height:64px}
+.wchoices{display:grid;gap:8px;margin:12px 0}.wchoice{display:grid;gap:3px;text-align:left;padding:10px 14px;border-radius:10px;cursor:pointer}
+.wchoice b{font-size:14px}.wchoice span{font-size:12px;color:var(--muted);font-weight:400}.wchoice.rec{border-color:var(--accent)}
 .wgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.wblock{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:8px;margin-bottom:10px}
 .badge.miss{color:var(--warn);border-color:var(--warn)}
 /* settings */
@@ -81,7 +83,8 @@ details.adv{margin-top:12px}details.adv summary{font-weight:600;padding:6px 0}
 /* master builder */
 #tab-master{padding:12px 18px;overflow:hidden}
 .bcols{display:grid;grid-template-columns:minmax(400px,1fr) minmax(0,1.1fr);gap:16px;height:100%}
-.bleft{overflow:auto;height:100%;padding-right:6px}
+.bleftcol{display:flex;flex-direction:column;gap:10px;min-height:0;height:100%}
+.bleft{overflow:auto;flex:1 1 0;min-height:0;padding-right:6px}
 .bright{display:flex;flex-direction:column;gap:8px;min-height:0;height:100%}
 .bright iframe{flex:1;min-height:0}
 .bsec{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:12px}
@@ -100,14 +103,64 @@ details.adv{margin-top:12px}details.adv summary{font-weight:600;padding:6px 0}
 .bi.ver{margin-left:18px}.bi.ver .txt{color:var(--muted)}
 .tagl{font-size:11px;color:var(--muted)}
 .badge{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 6px;margin-left:4px;color:var(--muted);white-space:nowrap}
-.chips{padding:2px 0 6px 30px}.chips label{display:inline-flex;gap:4px;align-items:center;margin:2px 10px 2px 0;font-size:12.5px}
+.chips{padding:2px 0 6px 30px}.chips label{display:inline-flex;gap:4px;align-items:center;margin:2px 10px 2px 0;font-size:12.5px;cursor:grab;border-radius:4px}
+.chips label.dragging{opacity:.4}.chips label.dropL{box-shadow:-3px 0 0 var(--accent)}.chips label.dropR{box-shadow:3px 0 0 var(--accent)}
 .bform{display:grid;gap:6px;padding:6px 0 8px}.bform textarea{min-height:72px}.bform input{width:100%}
 .vpanel{margin:4px 0 10px 30px;padding:8px 12px;border:1px solid var(--accent);border-radius:8px;display:grid;gap:8px}
 .vpanel textarea{min-height:52px}.vdrafts{display:grid;gap:0;max-height:420px;overflow:auto}
 .vdraft{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:7px 0;border-top:1px dashed var(--line)}
 .vdraft .warn{font-size:12px}
+/* row selection (click, Ctrl/Shift+click, keys) and drag to reorder */
+.bi{padding-left:6px;padding-right:6px;margin:0 -6px;border-radius:6px}
+.bi.selrow,.bent.selrow>.head{background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.bi.cur,.bent.cur>.head{outline:1px dashed var(--accent);outline-offset:-1px}.bent>.head{border-radius:6px}
+.bi.dragging,.bent.dragging{opacity:.4}
+.bi.dropT,.bent.dropT{box-shadow:inset 0 2px 0 var(--accent)}.bi.dropB,.bent.dropB{box-shadow:inset 0 -2px 0 var(--accent)}
+/* the selection bar floats over the bottom of the list, so showing it moves nothing */
+.selwrap{position:sticky;bottom:0;height:0;z-index:5}
+.selbar{position:absolute;left:0;right:0;bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;background:var(--panel);border:1px solid var(--accent);border-radius:10px;box-shadow:var(--shadow)}
+.keys .krow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 0;border-top:1px dashed var(--line)}
+.keys .krow:first-child{border-top:0}.keys .kgrid{max-height:52vh;overflow:auto}
+kbd{font:11px Consolas,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;background:var(--soft);white-space:nowrap}
 .berr{color:var(--bad);font-size:12.5px;white-space:pre-wrap;max-height:120px;overflow:auto}
 .fit{font-size:12px;padding:4px 10px}.fit.ok{color:var(--ok);border-color:var(--ok)}.fit.over{color:var(--bad);border-color:var(--bad)}.fit.err{color:var(--warn)}
+/* master reviewer: a panel in place of the preview, and a badge on each row with findings */
+.badge.rv{cursor:pointer}.badge.rv.high{color:var(--bad);border-color:var(--bad)}.badge.rv.medium{color:var(--warn);border-color:var(--warn)}
+#bReview.on{border-color:var(--accent);color:var(--accent)}
+.rpanel{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.rchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rchip{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 10px;background:var(--panel)}
+.rchip.on{border-color:var(--accent);color:var(--accent)}
+.rsev{margin:8px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.rf{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--panel);display:grid;gap:4px}
+.rf.high{border-left-color:var(--bad)}.rf.medium{border-left-color:var(--warn)}.rf.low{border-left-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+.rf .rq{font-style:italic;color:var(--muted);font-size:12.5px}
+.rf details{font-size:12px;color:var(--muted)}.rf summary{cursor:pointer;width:max-content}
+.rid{font:12px Consolas,monospace}.rpanel a{color:var(--accent);text-decoration:none}.rpanel a:hover{text-decoration:underline}
+.bi.flash,.bent.flash>.head{animation:rvflash 1.6s ease-out}
+@keyframes rvflash{0%{background:color-mix(in srgb,var(--accent) 35%,transparent)}100%{background:transparent}}
+/* history panel: under the master list, anchored to the bottom (like Rate's note) */
+.hbox{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0}
+.hhead{display:flex;gap:8px;align-items:center;padding:7px 12px;cursor:pointer;user-select:none}
+.hhead .caret{font-style:normal;color:var(--muted);display:inline-block;width:12px}
+.hlist{height:230px;overflow:auto;border-top:1px solid var(--line);position:relative}
+.hbox.closed .hlist{display:none}
+.hrow{display:grid;grid-template-columns:12px auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:4px 10px 4px 8px;border-top:1px solid var(--line);font-size:12.5px;cursor:pointer;min-height:30px}
+.hrow:first-child{border-top:0}.hrow:hover{background:var(--soft)}
+.hrow .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hrow .hcmd{font-weight:600;white-space:nowrap}
+.hrow .hmark{color:var(--accent);font-size:10px}
+.hrow.head{background:color-mix(in srgb,var(--accent) 15%,transparent);box-shadow:inset 3px 0 var(--accent);cursor:default}
+.hrow.future{opacity:.45}.hrow.future .t,.hrow.future .hcmd{font-style:italic}.hrow.future:hover{opacity:.75}
+.hrow .hdet{opacity:0}.hrow:hover .hdet,.hrow .hdet:focus-visible{opacity:1}
+.hrow.empty,.hrow.outside{display:block;cursor:default;white-space:normal}.hrow.outside{color:var(--warn)}
+.modal.hdetail{max-width:760px}.hdbody{max-height:60vh;overflow:auto}
+.hc{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--panel);margin-bottom:8px;display:grid;gap:5px}
+.hc.added{border-left-color:var(--ok)}.hc.removed{border-left-color:var(--bad)}.hc.changed{border-left-color:var(--warn)}.hc.reordered{border-left-color:var(--accent)}
+.hf{display:grid;grid-template-columns:90px 1fr;gap:2px 10px;font-size:13px}.hf .k{color:var(--muted);font:12px Consolas,monospace;padding-top:2px}
+.hf .o,.hf .n{white-space:pre-wrap;word-break:break-word}.hf .o{color:var(--muted)}
+.hf .o::before{content:"− ";color:var(--bad)}.hf .n::before{content:"+ ";color:var(--ok)}
+del.hd{background:color-mix(in srgb,var(--bad) 22%,transparent);text-decoration:line-through;color:var(--ink)}
+ins.hi{background:color-mix(in srgb,var(--ok) 24%,transparent);text-decoration:none}
 @media (max-width:900px){.cols,.rate,.panes,.bcols{grid-template-columns:1fr}.field{grid-template-columns:1fr}}
 </style></head>
 <body>
@@ -118,6 +171,7 @@ details.adv{margin-top:12px}details.adv summary{font-weight:600;padding:6px 0}
 
 <section class="tab on" id="tab-new"><div class="cols">
  <div>
+  <div class="banner small" id="phBanner" style="display:none;margin-bottom:12px"></div>
   <div class="card"><h3>Job posting</h3>
    <textarea id="jobText" placeholder="Paste the job description here. A URL on the first line is kept as the posting's link."></textarea>
    <div class="row" style="margin-top:10px">
@@ -153,21 +207,35 @@ details.adv{margin-top:12px}details.adv summary{font-weight:600;padding:6px 0}
 </div></section>
 
 <section class="tab" id="tab-master"><div class="bcols">
- <div class="bleft" id="bLeft"><p class="muted">Loading the master...</p></div>
+ <div class="bleftcol">
+  <div class="bleft" id="bLeft"><p class="muted">Loading the master...</p></div>
+  <div class="hbox closed" id="hBox" style="display:none">
+   <div class="hhead" id="hHead" tabindex="0" title="Show or hide the history of master.yaml: click a step to go back (or forward) to it">
+    <i class="caret" id="hCaret">▴</i><b>History</b><span class="muted small grow" id="hCount"></span>
+    <button class="mini" id="hFolder" title="Open the folder that keeps the steps">Open folder</button>
+   </div>
+   <div class="hlist" id="hList"></div>
+  </div>
+ </div>
  <div class="bright">
   <div class="row">
    <span class="seg" id="bLang" title="Language of the texts and the preview"></span>
-   <select id="bLoad" title="Start the ticks from an application's CV"></select>
+   <select id="bLoad" title="Replace the ticks with your default or an application's CV"></select>
+   <button id="bSetDefault" title="Make these ticks your default: Load ticks → Default brings them back">Set as default</button>
    <button id="bFit" class="fit" title="The real PDF is rendered to count the pages. Click to check again.">Page fit</button>
    <span class="grow"></span>
-   <button id="bUndo" title="Undo the last change to master.yaml">Undo</button>
+   <button id="bReview" title="Check master.yaml against the reviewer's rules: wording, numbers and names that differ between languages, duplicates, skills without evidence. It only reports; you fix what you agree with.">Review</button>
+   <button id="bKeys" title="Mouse and keyboard shortcuts of this tab (and change the keys)">Keys</button>
+   <button id="bUndo" title="Undo the last change to master.yaml (Ctrl+Z). The History panel under the list shows every step.">Undo</button>
+   <button id="bRedo" title="Redo the step you undid (Ctrl+Y)" disabled>Redo</button>
   </div>
   <div class="row">
    <button id="bPdf">Save PDF...</button>
    <button id="bToApp" style="display:none"></button>
-   <span class="muted small grow">Ticks build this CV; nothing is saved until you save it. Edit, ↑ ↓, ✕ and + change master.yaml (checked first, with Undo).</span>
+   <span class="muted small grow">Ticks build this CV and are kept until you change them. Edit, ↑ ↓ (or drag a row), ✕ and + change master.yaml (checked first, with Undo). Click rows to select them (Ctrl/Shift for more).</span>
   </div>
   <div class="berr" id="bErr"></div>
+  <div class="rpanel" id="bRev" style="display:none"></div>
   <iframe id="bPreview" title="CV preview"></iframe>
  </div>
 </div></section>
@@ -251,7 +319,7 @@ function seg(el, cur, onPick, opts = langOpts()){
 
 // ---------------------------------------------------------------- tabs
 let curTab = 'new';
-const loaders = {apps: () => loadApps(), master: () => loadBuilder(), rate: () => loadRate(), setup: () => loadSetup(), settings: () => loadSettings(), welcome: () => drawWizard()};
+const loaders = {new: () => refreshState(), apps: () => loadApps(), master: () => loadBuilder(), rate: () => loadRate(), setup: () => loadSetup(), settings: () => loadSettings(), welcome: () => drawWizard()};
 const leaveGuards = {settings: async () => {
   if (!SET?.dirty) return true;
   if (!await ask('Leave Settings without saving?', 'Your changes on this tab are not saved.', 'Leave without saving', true)) return false;
@@ -278,6 +346,9 @@ async function refreshState(){
   else if (!state.master_ok) s += ' · master.yaml has problems';
   $('status').textContent = s;
   $('status').classList.toggle('bad', (state.local && !(o && o.running)) || !state.master_ok);
+  const ph = state.placeholders || 0;
+  $('phBanner').style.display = ph ? '' : 'none';
+  $('phBanner').innerHTML = ph ? `Your master resume still has ${ph} sample text${ph > 1 ? 's' : ''} such as "(Company name)" or Lorem ipsum, and a CV can include them. <a href="#" onclick="showTab('master');return false">Replace them in the Master tab</a>.` : '';
   drawQuality();
   return state;
 }
@@ -426,14 +497,22 @@ const T = x => x == null ? '' : typeof x === 'string' ? x : (x[B.lang] || x[L1()
 const P = x => typeof x === 'string' ? x : (x?.[L1()] || '');  // the primary text: how selections name skill items
 const textsOf = x => Object.fromEntries(LANGS.map(l => [l.code, x == null ? '' : typeof x === 'string' ? x : (x[l.code] || '')]));
 const isMissing = id => B.lang !== L1() && (B.missing[B.lang] || []).includes(id);
-const missBadge = id => isMissing(id) ? `<span class="badge miss" title="No ${esc(langName(B.lang))} text: ${esc(langName(B.lang))} CVs leave this out. Edit it to add the text.">no ${B.lang.toUpperCase()}</span>` : '';
+const phBadge = id => (B.placeholders || []).includes(id) ? `<span class="badge miss" title="Still the sample's placeholder text: edit it to write your own (until then it can end up on a CV)">sample text</span>` : '';
+const missBadge = id => phBadge(id) + (isMissing(id) ? `<span class="badge miss" title="No ${esc(langName(B.lang))} text: ${esc(langName(B.lang))} CVs leave this out. Edit it to add the text.">no ${B.lang.toUpperCase()}</span>` : '')
+  + `<span class="rvslot" data-rv="${esc(id)}"></span>`;  // the reviewer's badge, filled by drawBadges
 const owners = () => [...B.m.jobs, ...B.m.projects, ...B.m.education];
 const findOwner = id => owners().find(o => o.id === id);
 const findItem = id => [...B.m.summaries, ...(B.m.profile.headline_alts || []), ...owners().flatMap(o => [...o.bullets, ...(o.description_alts || [])])].find(x => x.id === id);
 const allCats = () => Object.keys(TIER_NAMES).flatMap(t => (B.m.skills[t] || []).map(c => ({...c, tier: t})));
 const DESC = '#description';
 
+// The default ticks: the ones the user set with "Set as default", or else the built-in
+// ones (the first bullets of each entry up to the limits, the first summary...).
 function defaultSel(){
+  const own = B.userDefault && cleanSel(B.userDefault.selection);
+  return own || builtinSel();
+}
+function builtinSel(){
   const m = B.m, lim = m.limits, first = bs => bs.filter(b => !(b.alt_of || []).length);
   const sel = {summary_id: m.summaries[0]?.id, headline_id: null, bullets: {}, project_ids: [], descriptions: {},
                skill_category_order: {hands_on: [], working: [], familiar: [], languages: []}, skill_items: {}};
@@ -442,8 +521,8 @@ function defaultSel(){
   for (const t of Object.keys(TIER_NAMES)) sel.skill_category_order[t] = (m.skills[t] || []).filter(c => !(c.alt_of || []).length).map(c => c.id);
   return sel;
 }
-function normalizeSel(){  // drop ids the master no longer has (after a delete or undo)
-  const s = B.sel, ids = new Set();
+function normalizeSel(s = B.sel){  // drop ids the master no longer has (after a delete or undo)
+  const ids = new Set();
   owners().forEach(o => { ids.add(o.id); o.bullets.forEach(b => ids.add(b.id)); (o.description_alts || []).forEach(d => ids.add(d.id)); });
   if (!B.m.summaries.some(x => x.id === s.summary_id)) s.summary_id = B.m.summaries[0]?.id;
   if (s.headline_id && !(B.m.profile.headline_alts || []).some(h => h.id === s.headline_id)) s.headline_id = null;
@@ -476,6 +555,7 @@ async function loadBuilder(){
   if (st.error) {
     $('bLeft').innerHTML = state?.master_missing ? `<div class="card"><h3>No master resume yet</h3><p>Everything on a CV is picked from your master resume. The setup asks for the basics, then you add the rest here.</p><button class="primary" onclick="showTab('welcome')">Set it up</button></div>`
       : `<div class="banner bad">master.yaml has problems:\n${esc(st.error)}</div>`;
+    $('hBox').style.display = 'none';
     return;
   }
   applyState(st);
@@ -483,31 +563,71 @@ async function loadBuilder(){
     const id = B.pendingApp; B.pendingApp = null;
     if (!B.sel || !B.selDirty || await ask(`Replace your ticks with #${id}?`, 'Your current ticks in the Master tab will be replaced.', 'Replace')) await loadFromApp(id);
   }
-  if (!B.sel) {
-    B.sel = defaultSel();
-    if (st.apps.length) await loadFromApp(st.apps[0].id);  // start from the newest application
+  if (B.userDefault === undefined) B.userDefault = await api('builder_picks', 'default');
+  if (!B.sel && !restorePicks(await api('builder_picks', 'last'), st.apps)) {
+    B.sel = defaultSel(); B.app = null; showApp();
+    if (!B.userDefault && st.apps.length) await loadFromApp(st.apps[0].id);  // no default of your own: the newest application
   }
   drawBuilder(); schedulePreview();
 }
-function applyState(st){
-  B.m = st.master; B.cx = st.conflicts; B.apps = st.apps; B.allowGen = !!st.allow_generation;
-  setLangs(st.langs); B.missing = st.missing || {};
-  if (!LANGS.some(l => l.code === B.lang)) B.lang = L1();
-  $('bUndo').textContent = st.undo ? `Undo (${st.undo})` : 'Undo'; $('bUndo').disabled = !st.undo;
-  if (B.sel) normalizeSel();
+// A stored selection, cleaned against the current master (ids it no longer has are
+// dropped); null if nothing usable is left.
+function cleanSel(sel){
+  if (!sel) return null;
+  const s = JSON.parse(JSON.stringify(sel));
+  Object.assign(s, {headline_id: s.headline_id || null, bullets: s.bullets || {}, project_ids: s.project_ids || [],
+                    descriptions: s.descriptions || {}, skill_items: s.skill_items || {},
+                    skill_category_order: {hands_on: [], working: [], familiar: [], languages: [], ...(s.skill_category_order || {})}});
+  normalizeSel(s);
+  return Object.values(s.bullets).some(l => l.length) ? s : null;
+}
+// The ticks are saved (Data/builder_picks.json) on every change, and the next start
+// begins from them.
+function restorePicks(p, apps){
+  const s = p && cleanSel(p.selection); if (!s) return false;
+  B.sel = s;
+  if (LANGS.some(l => l.code === p.lang)) B.lang = p.lang;
+  const a = apps.find(a => a.id === p.app_id);
+  B.app = a ? {id: a.id, company: a.company, role: a.role, lang: a.lang} : null;
+  B.selDirty = !!p.dirty || (p.app_id != null && !a);
+  showApp(); return true;
+}
+function rememberPicks(){
+  clearTimeout(B.picksTimer);
+  B.picksTimer = setTimeout(() => { if (B.sel) api('builder_save_picks', {selection: B.sel, lang: B.lang, app_id: B.app ? B.app.id : null, dirty: B.selDirty}, 'last').catch(() => {}); }, 300);
+}
+function showApp(){
+  $('bToApp').style.display = B.app ? '' : 'none'; if (B.app) $('bToApp').textContent = `Save to #${B.app.id}`;
   drawLoad();
 }
+function applyState(st){
+  B.m = st.master; B.cx = st.conflicts; B.apps = st.apps; B.allowGen = !!st.allow_generation;
+  setLangs(st.langs); B.missing = st.missing || {}; B.placeholders = st.placeholders || [];
+  if (!LANGS.some(l => l.code === B.lang)) B.lang = L1();
+  B.hist = {undo: st.undo || 0, redo: st.redo_n || 0};
+  $('bUndo').textContent = st.undo ? `Undo (${st.undo})` : 'Undo'; $('bUndo').disabled = !st.undo;
+  $('bRedo').textContent = st.redo_n ? `Redo (${st.redo_n})` : 'Redo'; $('bRedo').disabled = !st.redo;
+  $('hBox').style.display = ''; drawHistHead(); loadHistPanel();
+  if (B.sel) normalizeSel();
+  drawLoad();
+  scheduleReview();  // the master changed (or was loaded): refresh the reviewer's badges
+}
 function drawLoad(){
-  $('bLoad').innerHTML = `<option value="">Start from: defaults</option>` + B.apps.map(a => `<option value="${a.id}">Start from: #${a.id} ${esc(a.company)}</option>`).join('');
-  $('bLoad').value = B.app ? String(B.app.id) : '';
+  // An action menu, not a state: it always shows "Load ticks..." (the loaded
+  // application shows on its "Save to #N" button)
+  const own = !!B.userDefault;
+  $('bLoad').innerHTML = `<option value="-" disabled>Load ticks...</option>
+    <option value="default">${own ? 'Your default' : 'Default'}</option>${own ? '<option value="builtin">Built-in default</option>' : ''}` +
+    (B.apps.length ? `<optgroup label="An application's CV">` + B.apps.map(a => `<option value="${a.id}">#${a.id} ${esc(a.company)}${a.role ? ' · ' + esc(a.role) : ''}</option>`).join('') + '</optgroup>' : '');
+  $('bLoad').value = '-';
 }
 async function loadFromApp(id){
-  if (!id) { B.app = null; B.sel = defaultSel(); }
+  if (!id || id === '-' || id === 'default') { B.app = null; B.sel = defaultSel(); }
+  else if (id === 'builtin') { B.app = null; B.sel = builtinSel(); }
   else { const a = await api('builder_from_app', +id); B.app = a; B.sel = JSON.parse(JSON.stringify(a.selection)); B.lang = LANGS.some(l => l.code === a.lang) ? a.lang : L1();
          B.sel.descriptions = B.sel.descriptions || {}; B.sel.skill_items = B.sel.skill_items || {}; B.sel.headline_id = B.sel.headline_id || null; normalizeSel(); }
   B.selDirty = false;
-  $('bToApp').style.display = B.app ? '' : 'none'; if (B.app) $('bToApp').textContent = `Save to #${B.app.id}`;
-  drawLoad();
+  showApp();
 }
 
 // ---- forms: one text box with a language switch; every language's text is kept while switching
@@ -528,17 +648,53 @@ const langToggle = (act, cur) => LANGS.length < 2 ? '' : `<span class="seg">${LA
 const sameTexts = (a, b) => LANGS.every(l => (a[l.code] || '').trim() === (b[l.code] || '').trim());
 function staleNote(f){  // two languages: one changed (or written) and the other not
   if (LANGS.length < 2) return '';
+  // one language was just translated from the other: they say the same thing, even
+  // if the source is still the original (until the source is edited again)
+  if (f.trSync && (f.texts[f.trSync.src] || '').trim() === f.trSync.text) return '';
   const [a, b] = LANGS.map(l => l.code), orig = f.orig.texts || f.orig, changed = l => (f.texts[l] || '').trim() !== (orig[l] || '').trim();
   if (changed(a) === changed(b)) return '';
   const stale = changed(a) ? b : a, other = stale === a ? b : a, empty = !(f.texts[stale] || '').trim();
   const what = empty ? `The ${langName(stale)} text is empty.` : `The ${langName(stale)} text still matches the original.`;
   return `<div class="warn small">${stale === f.lang ? `${what} The ${langName(other)} was changed.` : `${what} Switch to ${stale.toUpperCase()} to update it.`}</div>`;
 }
+// "Translate from XX": the model translates the other language's text into this box.
+// Like a draft, it only fills the box; nothing is saved until the user saves.
+const otherLang = f => (LANGS.find(l => l.code !== f.lang) || {}).code;
+function trButton(f){
+  if (LANGS.length < 2) return '';
+  const src = otherLang(f), has = !!(f.texts[src] || '').trim();
+  if (f.trBusy) return `<span class="spin"></span><span class="small muted">Translating from ${src.toUpperCase()}...</span>`;
+  return `<button class="mini" data-act="translate" ${has ? '' : 'disabled'} title="${has ? `Translate the ${esc(langName(src))} text into this box with the model. You check it and save it yourself.` : `Write the ${esc(langName(src))} text first`}">Translate from ${src.toUpperCase()}</button>`;
+}
+const trWarnings = f => f.trWarn && f.trWarn.lang === f.lang ? f.trWarn.list.map(w => `<div class="warn small">⚠ Translation: ${esc(w)}. Only keep it if it's true.</div>`).join('') : '';
+async function translateBox(){
+  const ver = !!B.ver; ver ? keepVer() : keepForm();
+  const f = ver ? B.ver : B.form; if (!f || f.trBusy) return;
+  const dst = f.lang, src = otherLang(f), text = (f.texts[src] || '').trim();
+  if (!text) { toast(`Write the ${langName(src)} text first.`, 'bad'); return; }
+  if (!B.allowGen) {
+    if (!await ask('Turn on drafted wording?', 'Translating uses the model, so it needs CV_ALLOW_GENERATION. The translation only fills the box; you check it and save the exact text.', 'Turn on')) return;
+    await api('save_settings', {CV_ALLOW_GENERATION: 'true'}); B.allowGen = true;
+  }
+  const cur = (f.texts[dst] || '').trim(), orig = ((f.orig.texts || f.orig)[dst] || '').trim();
+  if (cur && cur !== orig && !await ask(`Replace the ${langName(dst)} text?`, `What you wrote in the ${langName(dst)} box is replaced by the translation.`, 'Replace')) return;
+  const ref = ver ? f.id : f.key.startsWith('new:') ? f.key.slice(4) : f.key.endsWith(DESC) ? f.key.slice(0, -DESC.length) : f.key;
+  f.trBusy = true; f.trWarn = null; drawBuilder();
+  const j = await follow(await api('builder_translate', text, src, dst, ref), null, 400);
+  f.trBusy = false;
+  if (B.form !== f && B.ver !== f) return;  // closed meanwhile
+  if (j.error) { drawBuilder(); toast(`Not translated: ${j.error}`, 'bad'); return; }
+  // set the box too when it is showing, since a redraw reads it back
+  const box = document.querySelector(`#bLeft [data-form] textarea[data-l="${dst}"]`); if (box) box.value = j.result.text;
+  f.texts[dst] = j.result.text; f.trWarn = {lang: dst, list: j.result.warnings || []}; f.trSync = {src, text};
+  drawBuilder(); if (f.lang === dst) focusForm();
+  if (!f.trWarn.list.length) toast(`Translated into ${langName(dst)}. Check it, then save.`, 'ok');
+}
 function textForm(saveAct = 'save', title = ''){
   const f = B.form;
   return `<div class="bform" data-form="${esc(f.key)}">
-    <div class="row"><b class="small grow">${esc(title)}</b>${langToggle('formlang', f.lang)}</div>
-    <textarea data-ff="text" data-l="${f.lang}" placeholder="${esc(langName(f.lang))} text">${esc(f.texts[f.lang])}</textarea>${staleNote(f)}
+    <div class="row"><b class="small grow">${esc(title)}</b>${trButton(f)}${langToggle('formlang', f.lang)}</div>
+    <textarea data-ff="text" data-l="${f.lang}" placeholder="${esc(langName(f.lang))} text">${esc(f.texts[f.lang])}</textarea>${trWarnings(f)}${staleNote(f)}
     ${f.tags !== null ? `<label class="small">Tags (comma separated)<input type="text" data-ff="tags" value="${esc(f.tags)}"></label>` : ''}
     <div class="row"><button class="primary mini" data-act="${saveAct}" data-id="${esc(f.key)}">Save</button><button class="mini" data-act="cancel">Cancel</button>
       <span class="muted small">Ctrl+Enter saves, Esc cancels</span></div></div>`;
@@ -564,6 +720,7 @@ function acts(id, opts = {}){
   if (opts.fact) return '<span class="badge" title="An approved draft from the facts table; edit it with apply.py">approved draft</span>';
   return `<div class="acts">${opts.noEdit ? '' : `<button class="mini" data-act="edit" data-id="${esc(id)}" title="Edit">Edit</button>`}
     ${opts.version ? `<button class="mini" data-act="version" data-id="${esc(id)}" title="Add another wording of this item; a CV shows at most one">+ version</button>` : ''}
+    ${opts.makeMain ? `<button class="mini" data-act="makemain" data-id="${esc(id)}" title="Make this the main wording: it takes the original's place (and is what the defaults pick), and the original becomes one of its versions. No text changes, so applications keep their exact CVs.">Make main</button>` : ''}
     ${opts.noMove ? '' : `<button class="mini" data-act="up" data-id="${esc(id)}" title="Move up">↑</button><button class="mini" data-act="down" data-id="${esc(id)}" title="Move down">↓</button>`}
     ${opts.noDel ? '' : `<button class="mini" data-act="del" data-id="${esc(id)}" title="Delete from master.yaml">✕</button>`}</div>`;
 }
@@ -571,9 +728,10 @@ function itemRow(it, pick, opts = {}){
   if (B.editing === it.id && B.form) return textForm('save', `Edit ${it.id}`);
   const alt = (it.alt_of || []).length && !opts.desc, tags = (it.tags || []).join(', ');
   const covers = opts.desc && (it.alt_of || []).length ? `<span class="badge" title="This description already says what these bullets say, so a CV never shows both">covers ${esc(it.alt_of.join(', '))}</span>` : '';
-  return `<div class="bi ${alt ? 'ver' : ''}">${pick}
+  return `<div class="bi ${alt ? 'ver' : ''}" ${rowAttrs(it.id, opts.list, !opts.noMove && !alt && !it.origin)}>${pick}
     <div class="txt">${isMissing(it.id) ? `<span class="muted">${esc(T(it))}</span>` : esc(T(it))}${missBadge(it.id)}${alt ? `<span class="badge" title="Another wording of ${esc(it.alt_of.join(' + '))}: a CV shows at most one of them">version of ${esc(it.alt_of.join(', '))}</span>` : ''}${covers}
-      <div class="tagl">${esc(it.id)}${tags ? ' · ' + esc(tags) : ''}</div></div>${acts(it.id, {...opts, fact: !!it.origin, noMove: opts.noMove || alt})}</div>` +
+      <div class="tagl">${esc(it.id)}${tags ? ' · ' + esc(tags) : ''}</div></div>${acts(it.id, {...opts, fact: !!it.origin, noMove: opts.noMove || alt,
+        makeMain: !!opts.version && (it.alt_of || []).length === 1})}</div>` +
     (B.ver && B.editing === 'ver:' + it.id ? versionPanel() : '');
 }
 // "+ version": write it yourself, or let the local model draft some (with an optional
@@ -591,7 +749,7 @@ function versionPanel(){
         <button class="mini" data-act="usedraft" data-i="${i}" title="Copies ${LANGS.length > 1 ? 'every language' : 'it'} into the box below">Use this</button>
         <div class="tagl">${esc(d.note)}</div><span></span>${d.warnings.map(w => `<div class="warn">⚠ ${esc(w)}: only keep it if it's true</div><span></span>`).join('')}</div>`).join('') + '</div>' : '');
   return `<div class="vpanel" data-form="ver"><div class="row"><b class="small grow">New version of ${esc(v.id)}</b>${langToggle('verlang', v.lang)}</div>${gen}
-    <div class="bform"><label class="small">${esc(langName(v.lang))}<textarea data-v="text" data-l="${v.lang}">${esc(v.texts[v.lang])}</textarea></label>${staleNote(v)}
+    <div class="bform"><label class="small"><span class="row"><span class="grow">${esc(langName(v.lang))}</span>${trButton(v)}</span><textarea data-v="text" data-l="${v.lang}">${esc(v.texts[v.lang])}</textarea></label>${trWarnings(v)}${staleNote(v)}
       <label class="small">Tags (comma separated)<input type="text" data-v="tags" value="${esc(v.tags)}"></label>
       <div class="row"><button class="primary mini" data-act="savever">Save version</button><button class="mini" data-act="cancel">Cancel</button>
         <span class="muted small">Ctrl+Enter saves, Esc cancels</span></div></div></div>`;
@@ -629,7 +787,7 @@ async function generateVersions(){
 function bulletRows(o, kind){
   const lim = B.m.limits, chosen = B.sel.bullets[o.id] || [];
   const rows = grouped(o.bullets).map(b => itemRow(b, `<input type="checkbox" data-pick="bullet" data-owner="${esc(o.id)}" value="${esc(b.id)}" ${chosen.includes(b.id) ? 'checked' : ''}>`,
-                                            {version: true})).join('');
+                                            {version: true, list: 'b:' + o.id})).join('');
   const adding = B.editing === 'new:' + o.id && B.form ? textForm('save', 'New bullet') : '';
   const max = kind === 'job' ? lim.max_bullets_per_job : kind === 'project' ? lim.max_bullets_per_project : null;
   const min = kind === 'job' ? lim.min_bullets_per_job : 0, n = chosen.length;
@@ -643,7 +801,7 @@ function descRows(o){
   const dmiss = B.lang !== L1() && o.description != null && typeof o.description !== 'string' && !o.description[B.lang];
   let h = B.editing === key && B.form ? textForm('savedesc', 'Default description') : `<div class="bi"><input type="radio" name="${name}" data-pick="desc" data-owner="${esc(o.id)}" value="default" ${cur === 'default' ? 'checked' : ''}>
     <div class="txt"><i class="${dmiss ? 'muted' : ''}">${esc(T(o.description))}</i>${dmiss ? `<span class="badge miss">no ${B.lang.toUpperCase()}</span>` : ''}<div class="tagl">default description</div></div>${acts(key, {noDel: true, noMove: true})}</div>`;
-  h += (o.description_alts || []).map(d => itemRow(d, `<input type="radio" name="${name}" data-pick="desc" data-owner="${esc(o.id)}" value="${esc(d.id)}" ${cur === d.id ? 'checked' : ''}>`, {desc: true})).join('');
+  h += (o.description_alts || []).map(d => itemRow(d, `<input type="radio" name="${name}" data-pick="desc" data-owner="${esc(o.id)}" value="${esc(d.id)}" ${cur === d.id ? 'checked' : ''}>`, {desc: true, list: 'd:' + o.id})).join('');
   return h;
 }
 function catEditor(c){
@@ -692,7 +850,7 @@ function entryData(key){
 const findOwnerKind = id => B.m.jobs.some(o => o.id === id) ? 'job' : B.m.projects.some(o => o.id === id) ? 'project' : 'education';
 function headRow(o, kind, inner){  // an entry's head line, or its form while it is edited
   if (B.editing === 'entry:' + o.id) return entryForm(kind, o);
-  return `<div class="head">${inner}${missBadge(o.id)}${acts(o.id, {noDel: true, noMove: kind !== 'project'})}</div>`;
+  return `<div class="head" ${kind === 'project' && dragOk() ? 'draggable="true"' : ''}>${inner}${missBadge(o.id)}${acts(o.id, {noDel: true, noMove: kind !== 'project'})}</div>`;
 }
 function section(key, title, side, body){
   const closed = B.closed.has(key);
@@ -708,10 +866,10 @@ function drawBuilder(){
   h += section('headline', 'Headline', '<button class="mini" data-act="addheadline">+ option</button>', `<div class="bent">` +
     heads.map(x => x.id === 'default'
       ? `<div class="bi"><input type="radio" name="hl" data-pick="headline" value="default" ${!s.headline_id ? 'checked' : ''}><div class="txt">${esc(T(m.profile.headline))}<div class="tagl">default</div></div><span></span></div>`
-      : itemRow(x, `<input type="radio" name="hl" data-pick="headline" value="${esc(x.id)}" ${s.headline_id === x.id ? 'checked' : ''}>`)).join('') +
+      : itemRow(x, `<input type="radio" name="hl" data-pick="headline" value="${esc(x.id)}" ${s.headline_id === x.id ? 'checked' : ''}>`, {list: 'headline'})).join('') +
     (B.editing === 'new:headline' && B.form ? textForm('save', 'New headline option') : '') + '</div>');
   h += section('summary', 'Summary', '<button class="mini" data-act="addsummary">+ summary</button>', `<div class="bent">` +
-    grouped(m.summaries).map(x => itemRow(x, `<input type="radio" name="sum" data-pick="summary" value="${esc(x.id)}" ${s.summary_id === x.id ? 'checked' : ''}>`, {version: true})).join('') +
+    grouped(m.summaries).map(x => itemRow(x, `<input type="radio" name="sum" data-pick="summary" value="${esc(x.id)}" ${s.summary_id === x.id ? 'checked' : ''}>`, {version: true, list: 'summaries'})).join('') +
     (B.editing === 'new:summary' && B.form ? textForm('save', 'New summary') : '') + '</div>');
   const total = [...m.jobs.map(j => j.id), ...s.project_ids].reduce((n, id) => n + (s.bullets[id] || []).length, 0);
   const addEntry = kind => `<button class="mini" data-act="addentry" data-id="${kind}">+ ${kind}</button>`;
@@ -722,7 +880,7 @@ function drawBuilder(){
       newEntry('job') + m.jobs.map(j => `<div class="bent">${headRow(j, 'job', `<span class="grow">${esc(T(j.title))}${j.company ? ' · ' + esc(j.company) : ''}</span><span class="muted small">${esc(j.start)} - ${esc(j.end || 'present')}</span>`)}${descRows(j)}${bulletRows(j, 'job')}</div>`).join(''));
     if (sec === 'projects') h += section('projects', 'Projects',
       (m.projects.length ? `<span class="small ${s.project_ids.length > lim.max_projects ? 'bad' : 'muted'}">${s.project_ids.length} of max ${lim.max_projects} picked</span>` : '') + addEntry('project'),
-      newEntry('project') + (m.projects.map(p => `<div class="bent">${headRow(p, 'project', `<input type="checkbox" data-pick="project" value="${esc(p.id)}" ${s.project_ids.includes(p.id) ? 'checked' : ''}>
+      newEntry('project') + (m.projects.map(p => `<div class="bent" ${rowAttrs(p.id, 'projects', false)}>${headRow(p, 'project', `<input type="checkbox" data-pick="project" value="${esc(p.id)}" ${s.project_ids.includes(p.id) ? 'checked' : ''}>
         <span class="grow">${esc(T(p.name))}</span>${(p.only_for_tags || []).length ? `<span class="badge" title="The selector only sees it when the job mentions one of these">only for: ${esc(p.only_for_tags.join(', '))}</span>` : ''}`)}${descRows(p)}${bulletRows(p, 'project')}</div>`).join('')
         || (B.editing === 'newentry:project' ? '' : '<p class="muted small" style="padding:0 12px">No projects yet.</p>')));
     if (sec === 'education') h += section('education', 'Education', addEntry('education'),
@@ -736,10 +894,10 @@ function drawBuilder(){
         for (const c of cats) {
           if (B.editing === c.id) { body += catEditor(c); continue; }
           const on = (s.skill_category_order[t] || []).includes(c.id), shown = s.skill_items[c.id] || c.items.map(P);
-          body += `<div class="bi"><input type="checkbox" data-pick="cat" data-tier="${t}" value="${esc(c.id)}" ${on ? 'checked' : ''}>
+          body += `<div class="bi" ${rowAttrs(c.id, 'c:' + t, true)}><input type="checkbox" data-pick="cat" data-tier="${t}" value="${esc(c.id)}" ${on ? 'checked' : ''}>
             <div class="txt"><b>${esc(T(c.category))}</b>${missBadge(c.id)}${(c.alt_of || []).length ? `<span class="badge" title="An alternative to ${esc(c.alt_of.join(' + '))}: never shown together">version of ${esc(c.alt_of.join(', '))}</span>` : ''}${c.required ? '<span class="badge">required</span>' : ''}${c.min_items ? `<span class="badge">min ${c.min_items}</span>` : ''}
             <div class="tagl">${esc(c.id)}</div></div>${acts(c.id)}</div>`;
-          if (on) body += `<div class="chips">` + c.items.map(i => `<label><input type="checkbox" data-pick="skill" data-cat="${esc(c.id)}" value="${esc(P(i))}" ${shown.includes(P(i)) ? 'checked' : ''}>${esc(T(i))}</label>`).join('') + '</div>';
+          if (on) body += `<div class="chips" title="Drag an item (or Alt+← →) to reorder the line">` + c.items.map(i => `<label draggable="true" data-chip="${esc(c.id)}" data-item="${esc(P(i))}"><input type="checkbox" data-pick="skill" data-cat="${esc(c.id)}" value="${esc(P(i))}" ${shown.includes(P(i)) ? 'checked' : ''}>${esc(T(i))}</label>`).join('') + '</div>';
         }
         if (B.editing === 'new:cat:' + t) body += catEditor({id: 'new:cat:' + t, category: {}, items: []});
         body += '</div>';
@@ -749,13 +907,34 @@ function drawBuilder(){
   }
   const miss = B.lang !== L1() ? (B.missing[B.lang] || []).length : 0;
   if (miss) h = `<div class="banner small" style="margin-bottom:12px">${miss} item${miss > 1 ? 's have' : ' has'} no ${esc(langName(B.lang))} text yet (marked "no ${B.lang.toUpperCase()}", shown in ${esc(langName(L1()))}). ${esc(langName(B.lang))} CVs leave those items out; a job or education entry without it can't be shown, so add those first. Edit an item to write its ${esc(langName(B.lang))} text.</div>` + h;
-  left.innerHTML = h; left.scrollTop = scroll;
+  const ph = (B.placeholders || []).length;
+  if (ph) h = `<div class="banner small" style="margin-bottom:12px">${ph} item${ph > 1 ? 's' : ''} still hold${ph > 1 ? '' : 's'} the sample's placeholder text (marked "sample text"), such as "(Company name)" or Lorem ipsum. Edit each one with your own words, or remove what you don't need: until then they can end up on a CV.</div>` + h;
+  left.innerHTML = h + '<div class="selwrap"><div class="selbar" id="bSelBar" style="display:none"></div></div>'; left.scrollTop = scroll;
+  drawSelection(); drawBadges();
 }
 
-// ticks
+// ticks. applyTick changes B.sel for one box as it now is (no redraw), so a range or the
+// selected rows can be ticked in one go.
+const pickGroup = x => [x.dataset.pick, x.dataset.owner || '', x.dataset.tier || '', x.dataset.cat || ''].join('|');
+$('bLeft').addEventListener('click', e => { if (e.target.matches?.('input[data-pick]')) B.tickShift = e.shiftKey; }, true);
 $('bLeft').addEventListener('change', e => {
-  const x = e.target, kind = x.dataset.pick; if (!kind) return;
-  const s = B.sel, id = x.value;
+  const x = e.target; if (!x.dataset.pick) return;
+  // Shift+click a checkbox: the boxes between it and the last one clicked in the same
+  // list follow it. Versions in between are skipped (a CV shows one wording).
+  const last = B.lastTick, shift = B.tickShift; B.tickShift = false;
+  if (shift && x.type === 'checkbox' && last && last.group === pickGroup(x) && last.value !== x.value) {
+    const boxes = [...document.querySelectorAll('#bLeft input[data-pick]')].filter(y => pickGroup(y) === last.group);
+    const a = boxes.findIndex(y => y.value === last.value), b = boxes.indexOf(x);
+    if (a >= 0) for (const y of boxes.slice(Math.min(a, b), Math.max(a, b) + 1))
+      if (y !== x && y.checked !== x.checked && !(x.checked && y.closest('.bi.ver') && y.value !== last.value)) { y.checked = x.checked; applyTick(y); }
+  }
+  applyTick(x);
+  B.lastTick = {group: pickGroup(x), value: x.value};
+  B.selDirty = true;
+  drawBuilder(); schedulePreview();
+});
+function applyTick(x){
+  const kind = x.dataset.pick, s = B.sel, id = x.value;
   const dropConflicts = id => { for (const c of B.cx[id] || []) {
     for (const k of Object.keys(s.bullets)) s.bullets[k] = s.bullets[k].filter(b => b !== c);
     for (const t of Object.keys(TIER_NAMES)) s.skill_category_order[t] = s.skill_category_order[t].filter(v => v !== c);
@@ -779,21 +958,476 @@ $('bLeft').addEventListener('change', e => {
     else { s.skill_category_order[t] = s.skill_category_order[t].filter(c => c !== id); delete s.skill_items[id]; }
   }
   if (kind === 'skill') {
-    const c = allCats().find(c => c.id === x.dataset.cat), all = c.items.map(EN);
+    const c = allCats().find(c => c.id === x.dataset.cat), all = c.items.map(P);
     const cur = new Set(s.skill_items[c.id] || all); x.checked ? cur.add(id) : cur.delete(id);
     const list = all.filter(i => cur.has(i));
     if (list.length === all.length) delete s.skill_items[c.id]; else s.skill_items[c.id] = list;
   }
-  B.selDirty = true;
+}
+
+// Skill items: drag a chip within its line (or Alt+← → on its checkbox) to reorder.
+// The order is the master's (master.yaml changes, with Undo), and the manual CV follows.
+async function moveSkill(cid, item, to){
+  if (!await canLeave()) return;
+  if (!await edit('moveskill', {id: cid, item, to})) return;
+  const c = allCats().find(c => c.id === cid), s = B.sel;
+  if (c && s.skill_items[cid]) s.skill_items[cid] = inMasterOrder(c.items.map(P), s.skill_items[cid]);
   drawBuilder(); schedulePreview();
+  const box = document.querySelector(`#bLeft input[data-pick="skill"][data-cat="${CSS.escape(cid)}"][value="${CSS.escape(item)}"]`); if (box) box.focus();
+}
+let chipDrag = null;
+const clearDrop = () => document.querySelectorAll('#bLeft .chips .dropL, #bLeft .chips .dropR').forEach(e => e.classList.remove('dropL', 'dropR'));
+const chipSide = (e, el) => { const r = el.getBoundingClientRect(); return e.clientX > r.left + r.width / 2 ? 'R' : 'L'; };
+$('bLeft').addEventListener('dragstart', e => {
+  const el = e.target.closest?.('label[data-chip]'); if (!el) return;
+  chipDrag = {cid: el.dataset.chip, item: el.dataset.item}; el.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.item);
+});
+$('bLeft').addEventListener('dragend', e => { chipDrag = null; clearDrop(); document.querySelectorAll('#bLeft .chips .dragging').forEach(x => x.classList.remove('dragging')); });
+$('bLeft').addEventListener('dragover', e => {
+  const el = e.target.closest?.('label[data-chip]'); if (!chipDrag || !el || el.dataset.chip !== chipDrag.cid) return;  // items stay in their line
+  e.preventDefault(); clearDrop(); if (el.dataset.item !== chipDrag.item) el.classList.add('drop' + chipSide(e, el));
+});
+$('bLeft').addEventListener('drop', async e => {
+  const el = e.target.closest?.('label[data-chip]'), d = chipDrag; clearDrop();
+  if (!d || !el || el.dataset.chip !== d.cid || el.dataset.item === d.item) return;
+  e.preventDefault();
+  const items = [...el.parentElement.querySelectorAll('label[data-chip]')].map(x => x.dataset.item);
+  const from = items.indexOf(d.item); let to = items.indexOf(el.dataset.item) + (chipSide(e, el) === 'R' ? 1 : 0);
+  if (from < to) to--;
+  if (to !== from) await moveSkill(d.cid, d.item, to);
+});
+$('bLeft').addEventListener('keydown', async e => {
+  const x = e.target; if (!e.altKey || x.dataset?.pick !== 'skill' || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  e.preventDefault();
+  const c = allCats().find(c => c.id === x.dataset.cat), items = c.items.map(P), from = items.indexOf(x.value);
+  const to = from + (e.key === 'ArrowLeft' ? -1 : 1);
+  if (to >= 0 && to < items.length) await moveSkill(c.id, x.value, to);
+});
+
+// ---- rows: select with the mouse (click, Ctrl+click, Shift+click a range) or keys,
+// act on the selection (tick, move, delete), drag a row (or the selected rows) to reorder.
+// Selecting changes nothing by itself; moves and deletes are normal edits of master.yaml.
+// A row is an item with an id: a bullet, summary, headline option, description, skill
+// line or project. Rows of one list share data-list ("b:<entry>", "c:<tier>", ...).
+Object.assign(B, {rows: new Set(), anchor: null, cursor: null});
+function dragOk(){ return !B.editing && !B.ver; }  // no dragging while a form is open (its text boxes need the mouse)
+function rowAttrs(id, list, drag){ return `data-row="${esc(id)}" data-list="${esc(list || '')}" ${drag && dragOk() ? 'draggable="true"' : ''}`; }
+const rowEl = id => id == null ? null : document.querySelector(`#bLeft [data-row="${CSS.escape(id)}"]`);
+const visibleRows = () => [...document.querySelectorAll('#bLeft [data-row]')].filter(r => r.offsetParent !== null);
+const rowIds = () => visibleRows().map(r => r.dataset.row);
+// the selected rows in screen order, or else the keyboard's row
+const selIds = () => B.rows.size ? rowIds().filter(id => B.rows.has(id)) : B.cursor ? [B.cursor] : [];
+function rangeIds(a, b){  // the rows of a's list from a to b (both included)
+  const list = rowEl(a)?.dataset.list, ids = visibleRows().filter(r => r.dataset.list === list).map(r => r.dataset.row);
+  const i = ids.indexOf(a), j = ids.indexOf(b);
+  return i < 0 || j < 0 ? [b] : ids.slice(Math.min(i, j), Math.max(i, j) + 1);
+}
+function listKeyOf(id){
+  if (B.m.summaries.some(x => x.id === id)) return 'summaries';
+  if ((B.m.profile.headline_alts || []).some(x => x.id === id)) return 'headline';
+  if (B.m.projects.some(x => x.id === id)) return 'projects';
+  for (const o of owners()) {
+    if (o.bullets.some(b => b.id === id)) return 'b:' + o.id;
+    if ((o.description_alts || []).some(d => d.id === id)) return 'd:' + o.id;
+  }
+  for (const t of Object.keys(TIER_NAMES)) if ((B.m.skills[t] || []).some(c => c.id === id)) return 'c:' + t;
+  return null;
+}
+// A list in screen order as blocks that move together: an original with its versions
+// (bullets and summaries), else one item each. Approved drafts aren't in master.yaml, so
+// they are left out.
+function blocks(key){
+  const rest = key.slice(2);
+  const items = key === 'summaries' ? grouped(B.m.summaries) : key === 'headline' ? (B.m.profile.headline_alts || [])
+    : key === 'projects' ? B.m.projects : key.startsWith('b:') ? grouped(findOwner(rest)?.bullets || [])
+    : key.startsWith('d:') ? (findOwner(rest)?.description_alts || []) : key.startsWith('c:') ? (B.m.skills[rest] || []) : [];
+  const own = items.filter(x => !x.origin), versions = key === 'summaries' || key.startsWith('b:');
+  const ids = new Set(own.map(x => x.id)), out = [];
+  for (const x of own) {
+    const root = versions && (x.alt_of || []).find(a => ids.has(a)), b = root && out.find(b => b[0] === root);
+    if (b) b.push(x.id); else out.push([x.id]);
+  }
+  return out;
+}
+function followOrder(key){  // the CV keeps its picks; ordered lists follow the new master order
+  const s = B.sel;
+  if (key.startsWith('b:')) { const o = findOwner(key.slice(2)); if (o && s.bullets[o.id]) s.bullets[o.id] = inMasterOrder(grouped(o.bullets).map(b => b.id), s.bullets[o.id]); }
+  if (key === 'projects') s.project_ids = inMasterOrder(B.m.projects.map(p => p.id), s.project_ids);
+  if (key.startsWith('c:')) { const t = key.slice(2); s.skill_category_order[t] = inMasterOrder((B.m.skills[t] || []).map(c => c.id), s.skill_category_order[t]); }
+}
+// Put the moving blocks (taken from bl, the list's blocks) at position `at` among the
+// others: one edit, one Undo step.
+async function placeBlocks(key, bl, mv, at){
+  const rest = bl.filter(b => !mv.includes(b));
+  const order = [...rest.slice(0, at), ...mv, ...rest.slice(at)].flat();
+  if (order.join('\n') === bl.flat().join('\n')) return;
+  if (!await canLeave()) return;
+  if (!await edit('reorder', {ids: order})) return;
+  followOrder(key); drawBuilder(); schedulePreview();
+  rowEl(B.cursor)?.scrollIntoView({block: 'nearest'});
+}
+const movingBlocks = (bl, ids) => bl.filter(b => b.some(i => ids.includes(i)));
+async function moveRows(ids, dir){
+  const keys = [...new Set(ids.map(listKeyOf))];
+  if (keys.length !== 1 || !keys[0]) { toast(ids.length ? 'Rows move within one list: select rows from one list only.' : 'Select a row first.', 'bad'); return; }
+  const key = keys[0], bl = blocks(key), mv = movingBlocks(bl, ids); if (!mv.length) return;
+  const restBefore = i => bl.slice(0, i).filter(b => !mv.includes(b)).length, n = bl.length - mv.length;
+  await placeBlocks(key, bl, mv, dir < 0 ? Math.max(0, restBefore(bl.indexOf(mv[0])) - 1) : Math.min(n, restBefore(bl.indexOf(mv.at(-1))) + 1));
+}
+function tickRows(ids, on = null){  // on: true ticks, false unticks, null toggles (ticks all unless all are ticked)
+  const boxes = ids.map(id => rowEl(id)?.querySelector(':scope > input[data-pick], :scope > .head > input[data-pick]')).filter(Boolean);
+  if (!boxes.length) return;
+  if (on === null) on = boxes.some(b => !b.checked);
+  let n = 0;
+  for (const b of boxes) {
+    if (b.checked === on || (b.type === 'radio' && !on)) continue;  // a radio is unticked by picking another
+    b.checked = on; applyTick(b); n++;
+  }
+  if (!n) return;
+  B.selDirty = true; drawBuilder(); schedulePreview();
+}
+async function deleteRows(ids){
+  const ok = ids.filter(id => { const it = findItem(id); return it ? !it.origin : allCats().some(c => c.id === id); });
+  if (!ok.length) { toast('Only bullets, summaries, headline options, descriptions and skill lines are deleted here.', 'bad'); return; }
+  if (!await canLeave()) return;
+  const skip = ids.length - ok.length;
+  const body = (ok.length > 1 ? ok.join(', ') + '\n\n' : '') + `${ok.length > 1 ? 'They are' : 'It is'} removed from master.yaml in one change; Undo brings ${ok.length > 1 ? 'them all' : 'it'} back.` +
+    (skip ? `\n${skip} selected row${skip > 1 ? 's' : ''} (projects, approved drafts) can't be deleted here and stay${skip > 1 ? '' : 's'}.` : '');
+  if (!await ask(ok.length > 1 ? `Delete ${ok.length} items?` : `Delete ${ok[0]}?`, body, 'Delete', true)) return;
+  if (await edit('deletemany', {ids: ok})) toast(ok.length > 1 ? `Deleted ${ok.length} items.` : `Deleted ${ok[0]}.`, 'ok');
+}
+const clickAct = (act, id) => { const b = document.querySelector(`#bLeft [data-act="${act}"][data-id="${CSS.escape(id)}"]`); if (b) b.click(); return !!b; };
+function drawSelection(){
+  const present = new Set();
+  document.querySelectorAll('#bLeft [data-row]').forEach(r => {
+    const id = r.dataset.row; present.add(id);
+    r.classList.toggle('selrow', B.rows.has(id)); r.classList.toggle('cur', id === B.cursor);
+  });
+  for (const id of [...B.rows]) if (!present.has(id)) B.rows.delete(id);  // deleted, or replaced by its open form
+  if (B.cursor && !present.has(B.cursor)) B.cursor = null;
+  const bar = $('bSelBar'); if (!bar) return;
+  const ids = selIds().filter(id => B.rows.has(id));
+  bar.style.display = ids.length ? '' : 'none'; if (!ids.length) return;
+  const one = new Set(ids.map(listKeyOf)).size === 1, k = a => KEYS[a] ? ` (${KEYS[a]})` : '';
+  bar.innerHTML = `<b class="small">${ids.length} selected</b>
+    <button class="mini" data-sel="tick" title="Tick the selected rows${KEYS.tick ? ` (${KEYS.tick} toggles)` : ''}">Tick</button><button class="mini" data-sel="untick">Untick</button>
+    <button class="mini" data-sel="up" ${one ? '' : 'disabled'} title="${one ? 'Move up' + k('moveUp') : 'Rows move within one list'}">↑</button><button class="mini" data-sel="down" ${one ? '' : 'disabled'} title="${one ? 'Move down' + k('moveDown') : 'Rows move within one list'}">↓</button>
+    <button class="mini" data-sel="del" title="Delete from master.yaml${k('del')}, one Undo step">Delete</button>
+    <span class="grow"></span><span class="muted small">Drag to reorder</span><button class="mini" data-sel="clear" title="Clear the selection${k('clear')}">✕</button>`;
+}
+function clearRows(){ B.rows.clear(); B.cursor = null; B.anchor = null; drawSelection(); }
+// the row a click on e.target selects: not on its controls; a project only by its head line
+function rowFromEvent(e){
+  const t = e.target, row = t.closest?.('[data-row]');
+  if (!row || t.closest('input, button, a, textarea, select, label, .bform, .vpanel, .acts, .selbar')) return null;
+  if (row.classList.contains('bent') && !t.closest('.head')) return null;
+  return row;
+}
+function clickRow(row, e){
+  const id = row.dataset.row, add = e.ctrlKey || e.metaKey;
+  if (e.shiftKey && B.anchor && rowEl(B.anchor)?.dataset.list === row.dataset.list) {
+    const r = rangeIds(B.anchor, id); B.rows = new Set(add ? [...B.rows, ...r] : r);
+  } else if (add) { B.rows.has(id) ? B.rows.delete(id) : B.rows.add(id); B.anchor = id; }
+  else if (e.detail > 1) return;  // the second click of a double-click (which edits)
+  else { B.rows = B.rows.size === 1 && B.rows.has(id) ? new Set() : new Set([id]); B.anchor = id; }
+  B.cursor = B.rows.size ? id : null;
+  drawSelection();
+}
+// no text selection on Shift/Ctrl+click or double-click of a row
+$('bLeft').addEventListener('mousedown', e => {
+  if (((e.shiftKey || e.ctrlKey || e.metaKey || e.detail > 1) && rowFromEvent(e)) || (e.shiftKey && e.target.closest?.('input[data-pick], label[data-chip]'))) e.preventDefault();
+});
+$('bLeft').addEventListener('dblclick', e => {
+  const row = rowFromEvent(e); if (!row) return;
+  B.rows = new Set([row.dataset.row]); B.cursor = B.anchor = row.dataset.row; drawSelection();
+  clickAct('edit', row.dataset.row);
+});
+async function selBar(act){
+  const ids = selIds();
+  if (act === 'tick') tickRows(ids, true);
+  if (act === 'untick') tickRows(ids, false);
+  if (act === 'up' || act === 'down') await moveRows(ids, act === 'up' ? -1 : 1);
+  if (act === 'del') await deleteRows(ids);
+  if (act === 'clear') clearRows();
+}
+
+// drag a row (or the selected rows of its list) within its list; a version moves with its original
+let rowDrag = null;
+const clearRowDrop = () => document.querySelectorAll('#bLeft .dropT, #bLeft .dropB').forEach(x => x.classList.remove('dropT', 'dropB'));
+function rowFor(el, key){  // the nearest row of that list around el (a project holds its bullets' rows)
+  for (let r = el?.closest?.('[data-row]'); r; r = r.parentElement?.closest('[data-row]')) if (r.dataset.list === key) return r;
+  return null;
+}
+function dropSpot(e, row, bl = blocks(row.dataset.list)){  // before the block under the pointer (top half of its first row), else after it
+  const b = bl.find(b => b.includes(row.dataset.row)); if (!b) return null;
+  const r = row.getBoundingClientRect(), top = b[0] === row.dataset.row && e.clientY < r.top + r.height / 2;
+  return {block: b, top, mark: top ? [b[0], 'dropT'] : [b.at(-1), 'dropB']};
+}
+$('bLeft').addEventListener('dragstart', e => {
+  const h = e.target.closest?.('[draggable="true"]'); if (!h || h.matches('label[data-chip]')) return;
+  const row = h.closest('[data-row]'); if (!row) return;
+  const id = row.dataset.row, key = row.dataset.list;
+  const ids = B.rows.has(id) && [...B.rows].every(i => listKeyOf(i) === key) ? selIds() : [id];
+  rowDrag = {key, ids};
+  ids.forEach(i => rowEl(i)?.classList.add('dragging'));
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ids.join(', '));
+});
+$('bLeft').addEventListener('dragend', () => { rowDrag = null; clearRowDrop(); document.querySelectorAll('#bLeft [data-row].dragging').forEach(x => x.classList.remove('dragging')); });
+$('bLeft').addEventListener('dragover', e => {
+  const row = rowDrag && rowFor(e.target, rowDrag.key); if (!row) return;
+  e.preventDefault(); clearRowDrop();
+  const sp = dropSpot(e, row); if (sp) rowEl(sp.mark[0])?.classList.add(sp.mark[1]);
+});
+$('bLeft').addEventListener('drop', async e => {
+  const d = rowDrag, row = d && rowFor(e.target, d.key); clearRowDrop(); if (!row) return;
+  e.preventDefault();
+  const bl = blocks(d.key), sp = dropSpot(e, row, bl), mv = movingBlocks(bl, d.ids); if (!sp || !mv.length) return;
+  // the first block that stays, at or after the drop line; the moving ones go before it
+  const from = bl.indexOf(sp.block) + (sp.top ? 0 : 1), next = bl.slice(from).find(b => !mv.includes(b));
+  const rest = bl.filter(b => !mv.includes(b));
+  await placeBlocks(d.key, bl, mv, next ? rest.indexOf(next) : rest.length);
+});
+
+// keys: configurable (the Keys button), kept in this app's browser storage
+const KEY_ACTIONS = [
+  ['next', 'Select the next row', 'ArrowDown'], ['prev', 'Select the previous row', 'ArrowUp'],
+  ['extendNext', 'Add the next row (same list)', 'Shift+ArrowDown'], ['extendPrev', 'Add the previous row (same list)', 'Shift+ArrowUp'],
+  ['all', 'Select the whole list', 'Ctrl+A'], ['clear', 'Clear the selection', 'Escape'],
+  ['tick', 'Tick / untick the selection', 'Space'],
+  ['moveUp', 'Move the selection up', 'Alt+ArrowUp'], ['moveDown', 'Move the selection down', 'Alt+ArrowDown'],
+  ['edit', 'Edit the row', 'Enter'], ['version', '+ version of the row', 'V'], ['del', 'Delete the selection', 'Delete'],
+  ['undo', 'Undo (master.yaml)', 'Ctrl+Z'], ['redo', 'Redo', 'Ctrl+Y'],
+  ['keys', 'Show this list', '?'],
+];
+const KEY_DEFAULTS = Object.fromEntries(KEY_ACTIONS.map(a => [a[0], a[2]]));
+let KEYS = {...KEY_DEFAULTS};
+try { KEYS = {...KEY_DEFAULTS, ...JSON.parse(localStorage.getItem('bKeys') || '{}')}; } catch (e) {}
+const saveKeys = () => { try { localStorage.setItem('bKeys', JSON.stringify(KEYS)); } catch (e) {} };
+const keyAction = combo => Object.keys(KEYS).find(a => KEYS[a] === combo);
+function comboOf(e){  // e.g. "Ctrl+Shift+ArrowUp", "V", "?"; null for a modifier alone
+  if (['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'Dead'].includes(e.key)) return null;
+  const sym = e.key.length === 1 && e.key !== ' ' && !/[a-z0-9]/i.test(e.key);  // a symbol like "?" already implies Shift
+  const k = e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  return [(e.ctrlKey || e.metaKey) && 'Ctrl', e.altKey && 'Alt', e.shiftKey && !sym && 'Shift', k].filter(Boolean).join('+');
+}
+const MOUSE_HELP = [
+  ['Click', 'Select a row (click it again to unselect)'], ['Ctrl+click', 'Add or remove a row'],
+  ['Shift+click', 'Select the rows in between (same list)'], ['Shift+click a box', 'Tick or untick the boxes in between'],
+  ['Drag', 'Reorder a list: the row, or the selected rows (versions move with theirs)'], ['Double-click', 'Edit the row'],
+];
+function showKeys(){
+  const bg = document.createElement('div'); bg.className = 'modal-bg'; let wait = null;
+  const draw = () => {
+    bg.innerHTML = `<div class="modal keys" role="dialog" aria-modal="true"><h3>Master tab: mouse and keys</h3>
+      <div class="small">${MOUSE_HELP.map(([k, v]) => `<div class="krow"><span>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
+      <h3 style="margin-top:14px">Keys <span class="muted small" style="font-weight:400">click one to change it</span></h3>
+      <div class="small kgrid">${KEY_ACTIONS.map(([a, label]) => `<div class="krow"><span>${label}</span><button class="mini ${wait === a ? 'primary' : ''}" data-key="${a}">${wait === a ? 'Press the new key...' : KEYS[a] ? esc(KEYS[a]) : '(none)'}</button></div>`).join('')}</div>
+      <p class="muted small" style="margin-top:8px">The keys work once a row is selected (Undo and Redo at any time), while no text box has the focus. ${wait ? 'Esc cancels the change, Backspace leaves the action without a key.' : 'A key given to another action is taken from it.'}</p>
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><button data-k="reset">Reset to defaults</button><button class="primary" data-k="close">Close</button></div></div>`;
+  };
+  const done = () => { bg.remove(); document.removeEventListener('keydown', key, true); drawSelection(); };
+  const key = e => {
+    e.stopPropagation();
+    if (!wait) { if (e.key === 'Escape') { e.preventDefault(); done(); } return; }
+    e.preventDefault();
+    if (e.key === 'Escape') { wait = null; draw(); return; }
+    const c = e.key === 'Backspace' ? '' : comboOf(e); if (c === null) return;
+    const other = c && keyAction(c); if (other && other !== wait) KEYS[other] = '';
+    KEYS[wait] = c; wait = null; saveKeys(); draw();
+  };
+  bg.addEventListener('click', e => {
+    if (e.target === bg) return done();
+    const b = e.target.closest('[data-key]'); if (b) { wait = wait === b.dataset.key ? null : b.dataset.key; draw(); return; }
+    const k = e.target.closest('[data-k]')?.dataset.k;
+    if (k === 'close') done();
+    if (k === 'reset') { KEYS = {...KEY_DEFAULTS}; saveKeys(); wait = null; draw(); }
+  });
+  document.addEventListener('keydown', key, true); draw(); document.body.appendChild(bg);
+  bg.querySelector('[data-k="close"]').focus();
+}
+$('bKeys').onclick = showKeys;
+
+// ---------------------------------------------------------------- master reviewer
+// It only reports: each finding links to its item, and the user fixes what they agree
+// with through the normal edit forms. The code checks (plus the model's earlier answers,
+// for items whose text hasn't changed) refresh after every change to the master; the
+// model is only asked when the user runs the review with "Ask the model too".
+const SEV = ['high', 'medium', 'low', 'info'];
+const SEV_NAME = {high: 'High', medium: 'Medium', low: 'Low', info: 'Hints'};
+const RV = {rep: null, open: false, busy: false, stale: false, seq: 0, timer: null, sev: null, item: null,
+            byItem: {}, progress: null, err: '', started: 0};
+let rvAskModel = false; try { rvAskModel = localStorage.getItem('rvAskModel') === '1'; } catch (e) {}
+
+function scheduleReview(){ clearTimeout(RV.timer); RV.timer = setTimeout(() => refreshReview('cached'), 250); }
+async function refreshReview(mode){
+  if (RV.busy) { RV.stale = true; return; }  // the model is running; refresh when it is done
+  const seq = ++RV.seq, llm = mode === 'llm';
+  if (llm) { RV.busy = true; RV.progress = null; RV.err = ''; RV.started = Date.now(); drawReview(); }
+  let j;
+  try {
+    j = await follow(await api('review_master', mode), x => { if (llm) { RV.progress = x.progress; drawReview(); } }, llm ? 700 : 150);
+  } catch (e) { j = {error: String(e)}; }
+  if (llm) RV.busy = false;
+  if (seq !== RV.seq) return;  // a newer review has started
+  if (j.error) { RV.err = j.error; drawReview(); if (llm) toast(`The review stopped: ${j.error}`, 'bad'); }
+  else {
+    RV.rep = j.result; RV.err = ''; RV.byItem = {};
+    for (const f of RV.rep.findings) (RV.byItem[f.item_id] ||= []).push(f);
+    drawReview(); drawBadges();
+    if (llm) { const c = RV.rep.llm || {}; toast(`Review done. The model checked ${c.asked || 0} item${c.asked === 1 ? '' : 's'}` + (c.cached ? ` (${c.cached} unchanged since its last run)` : '') + '.', 'ok', 5000); }
+  }
+  if (RV.stale) { RV.stale = false; scheduleReview(); }
+}
+const worst = fs => SEV.find(s => fs.some(f => f.severity === s));
+function drawBadges(){
+  document.querySelectorAll('#bLeft .rvslot').forEach(el => {
+    const fs = RV.byItem[el.dataset.rv] || [];
+    el.innerHTML = fs.length ? `<span class="badge rv ${worst(fs)}" data-rvbadge="${esc(el.dataset.rv)}" title="Reviewer: ${esc(fs.map(f => f.title).join('; '))}. Click to see.">⚑ ${fs.length}</span>` : '';
+  });
+  const n = RV.rep ? RV.rep.findings.filter(f => f.severity === 'high' || f.severity === 'medium').length : 0;
+  $('bReview').textContent = n ? `Review (${n})` : 'Review';
+}
+function setReviewOpen(on){
+  RV.open = on; $('bRev').style.display = on ? '' : 'none'; $('bPreview').style.display = on ? 'none' : '';
+  $('bReview').classList.toggle('on', on);
+  if (on) drawReview();
+}
+const rvLink = id => id === 'master' ? '<span class="rid">master</span>' : `<a href="#" class="rid" data-rvgo="${esc(id)}" title="Show it in the list">${esc(id)}</a>`;
+function rvCard(f, dismissed){
+  const quote = f.quote && !f.message.toLowerCase().includes(f.quote.toLowerCase()) ? `<div class="rq">“${esc(f.quote)}”</div>` : '';
+  const rule = (RV.rep.rules || []).find(r => r.id === f.rule) || {};
+  const sources = (rule.sources || []).map(u => `<div><a href="#" data-rvurl="${esc(u)}">${esc(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</a></div>`).join('');
+  return `<div class="rf ${f.severity}"><div class="row" style="gap:6px;flex-wrap:wrap"><b>${esc(f.title)}</b>${rvLink(f.item_id)}`
+    + (f.tier === 'llm' ? '<span class="badge" title="Judged by the model. Its reason is shown as it gave it.">model</span>' : '')
+    + (f.lang ? `<span class="badge">${esc(f.lang.toUpperCase())}</span>` : '') + '<span class="grow"></span>'
+    + (dismissed ? `<button class="mini" data-rvrestore="${esc(f.key)}">Restore</button>`
+                 : `<button class="mini" data-rvdis="${esc(f.key)}" title="Hide this finding. It comes back if the text it is about changes.">Won't fix</button>`)
+    + `</div><div>${esc(f.message)}</div>${quote}`
+    + (f.related?.length ? `<div class="small muted">See also: ${f.related.slice(0, 12).map(rvLink).join(', ')}${f.related.length > 12 ? '...' : ''}</div>` : '')
+    + `<details><summary>Why</summary><div style="margin-top:3px">${esc(f.why)}</div>${sources ? `<div style="margin-top:4px">Sources:${sources}</div>` : ''}<div class="rid" style="margin-top:3px">rule: ${esc(f.rule)}</div></details></div>`;
+}
+function drawReview(){
+  if (!RV.open) return;
+  const r = RV.rep, panel = $('bRev');
+  let h = `<div class="row"><b class="grow">Review of your master resume</b>
+    <label class="small" title="Also ask the model for judgement calls (is a result stated, is it vague, does a project bullet read like a changelog...). One call per item; items it already checked are not asked again until their text changes."><input type="checkbox" id="rvAsk" ${rvAskModel ? 'checked' : ''} ${RV.busy ? 'disabled' : ''}> Ask the model too</label>
+    <button class="primary" id="rvRun" ${RV.busy ? 'disabled' : ''}>${RV.busy ? 'Reviewing...' : 'Run review'}</button>
+    <button id="rvClose">Back to preview</button></div>`;
+  if (RV.busy) {
+    const p = RV.progress;
+    h += `<div class="row small"><span class="spin"></span><span>${p ? `The model is checking item ${p.n} of ${p.total} (${esc(p.id)})` : 'Starting the model'}... ${fmtSecs(Date.now() - RV.started)}</span></div>`;
+  }
+  if (RV.err) h += `<div class="berr">${esc(RV.err)}</div>`;
+  if (!r) { panel.innerHTML = h + '<p class="muted">Checking...</p>'; return; }
+  const c = r.counts, all = r.findings.length;
+  h += `<div class="rchips"><button class="rchip ${!RV.sev ? 'on' : ''}" data-rvsev="">All ${all}</button>`
+    + SEV.map(s => `<button class="rchip ${RV.sev === s ? 'on' : ''}" data-rvsev="${s}" ${c[s] ? '' : 'disabled'}>${SEV_NAME[s]} ${c[s]}</button>`).join('')
+    + (RV.item ? `<button class="rchip on" data-rvitem="" title="Show every item">Only ${esc(RV.item)} ✕</button>` : '') + '</div>';
+  const notes = [...(r.notes || [])];
+  if (r.llm?.unasked) notes.push(`${r.llm.unasked} item${r.llm.unasked > 1 ? 's' : ''} changed since the model last checked ${r.llm.unasked > 1 ? 'them' : 'it'}: run the review with "Ask the model too" to check ${r.llm.unasked > 1 ? 'them' : 'it'} again.`);
+  else if (!r.llm || (!r.llm.asked && !r.llm.cached)) notes.push('Only the quick checks have run. Tick "Ask the model too" for judgement calls (results, vague wording, changelog-style project bullets).');
+  h += notes.map(n => `<div class="small muted">${esc(n)}</div>`).join('');
+  const shown = r.findings.filter(f => (!RV.sev || f.severity === RV.sev) && (!RV.item || f.item_id === RV.item || (f.related || []).includes(RV.item)));
+  if (!all) h += '<p class="ok">Nothing to report.</p>';
+  else if (!shown.length) h += '<p class="muted">Nothing here with this filter.</p>';
+  for (const s of SEV) {
+    const g = shown.filter(f => f.severity === s);
+    if (g.length) h += `<div class="rsev">${SEV_NAME[s]} (${g.length})</div>` + g.map(f => rvCard(f, false)).join('');
+  }
+  if (r.dismissed?.length) h += `<details style="margin-top:8px"><summary class="small muted">Marked won't fix (${r.dismissed.length})</summary><div style="display:grid;gap:6px;margin-top:6px">${r.dismissed.map(f => rvCard(f, true)).join('')}</div></details>`;
+  h += `<p class="small muted" style="margin-top:10px">The reviewer never changes your master: edit an item to fix what you agree with. Rules can be turned off in ${esc(state?.data_dir || 'Data')}\\review_rules.yaml (disabled: [rule ids]).</p>`;
+  const scroll = panel.scrollTop; panel.innerHTML = h; panel.scrollTop = scroll;
+}
+function rvGoto(id){
+  const find = () => document.querySelector(`#bLeft .rvslot[data-rv="${CSS.escape(id)}"]`);
+  let el = find();
+  if (!el) { toast(`${id} isn't shown in the list.`); return; }
+  const sec = el.closest('.bsec');
+  if (sec?.classList.contains('closed')) {  // open its section first
+    const key = sec.querySelector('h3[data-sec]').dataset.sec;
+    B.closed.delete(key); try { localStorage.setItem('bClosed', JSON.stringify([...B.closed])); } catch (e) {}
+    drawBuilder(); el = find(); if (!el) return;
+  }
+  const row = el.closest('.bi') || el.closest('.bent') || el;
+  row.scrollIntoView({block: 'center', behavior: 'smooth'});
+  row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+}
+$('bReview').onclick = () => { setReviewOpen(!RV.open); if (RV.open && !RV.rep) refreshReview('cached'); };
+// a row's badge opens the panel on that item (capture: before the row's own click selects it)
+$('bLeft').addEventListener('click', e => {
+  const b = e.target.closest('[data-rvbadge]'); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  RV.item = b.dataset.rvbadge; RV.sev = null; setReviewOpen(true); $('bRev').scrollTop = 0;
+}, true);
+$('bRev').addEventListener('change', e => {
+  if (e.target.id === 'rvAsk') { rvAskModel = e.target.checked; try { localStorage.setItem('rvAskModel', rvAskModel ? '1' : '0'); } catch (err) {} }
+});
+$('bRev').addEventListener('click', async e => {
+  const t = e.target.closest('button, a'); if (!t) return;
+  if (t.tagName === 'A') e.preventDefault();
+  if (t.id === 'rvClose') return setReviewOpen(false);
+  if (t.id === 'rvRun') return refreshReview(rvAskModel ? 'llm' : 'cached');
+  if (t.dataset.rvsev !== undefined) { RV.sev = t.dataset.rvsev || null; return drawReview(); }
+  if (t.dataset.rvitem !== undefined) { RV.item = null; return drawReview(); }
+  if (t.dataset.rvgo) return rvGoto(t.dataset.rvgo);
+  if (t.dataset.rvurl) return api('open_url', t.dataset.rvurl);
+  if (t.dataset.rvdis) {
+    const f = RV.rep.findings.find(x => x.key === t.dataset.rvdis);
+    if (f) { await api('review_dismiss', f, ''); refreshReview('cached'); }
+    return;
+  }
+  if (t.dataset.rvrestore) { await api('review_undismiss', t.dataset.rvrestore); refreshReview('cached'); }
+});
+function stepRow(dir, extend){
+  const rows = visibleRows(), list = extend && rowEl(B.anchor)?.dataset.list;
+  const i = rows.findIndex(r => r.dataset.row === B.cursor), j = i < 0 ? (dir > 0 ? 0 : rows.length - 1) : i + dir;
+  if (j < 0 || j >= rows.length || (list && rows[j].dataset.list !== list)) return;
+  const id = rows[j].dataset.row; B.cursor = id;
+  if (list) B.rows = new Set(rangeIds(B.anchor, id)); else { B.rows = new Set([id]); B.anchor = id; }
+  drawSelection(); rows[j].scrollIntoView({block: 'nearest'});
+}
+async function keyDo(act){
+  const ids = selIds();
+  if (act === 'keys') return showKeys();
+  if (act === 'undo' || act === 'redo') { const b = $(act === 'undo' ? 'bUndo' : 'bRedo'); if (!b.disabled) b.click(); return; }
+  if (act === 'next' || act === 'prev') return stepRow(act === 'next' ? 1 : -1, false);
+  if (act === 'extendNext' || act === 'extendPrev') return stepRow(act === 'extendNext' ? 1 : -1, true);
+  if (act === 'clear') return clearRows();
+  if (act === 'all') { const r = rowEl(B.cursor || ids[0]); if (r) { B.rows = new Set(visibleRows().filter(x => x.dataset.list === r.dataset.list).map(x => x.dataset.row)); drawSelection(); } return; }
+  if (act === 'tick') return tickRows(ids);
+  if (act === 'moveUp' || act === 'moveDown') return moveRows(ids, act === 'moveUp' ? -1 : 1);
+  if (act === 'del') return deleteRows(ids);
+  if (act === 'edit' || act === 'version') {
+    const id = B.cursor || ids[0];
+    if (id && !clickAct(act, id)) toast(act === 'edit' ? `${id} can't be edited here.` : `${id} can't have versions (only bullets and summaries can).`, 'bad');
+  }
+}
+document.addEventListener('keydown', async e => {
+  if (curTab !== 'master' || !B.m || !B.sel || document.querySelector('.modal-bg')) return;
+  const t = e.target, tag = t.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !['checkbox', 'radio'].includes(t.type)) || t.isContentEditable || t.closest?.('.bform, .vpanel')) return;
+  const combo = comboOf(e), act = combo && keyAction(combo); if (!act) return;
+  // the focused control's own keys win: Space ticks a box, arrows move between radios, Enter/Space press a button
+  if (tag === 'INPUT' && (combo === 'Space' || (t.type === 'radio' && /^Arrow/.test(combo)))) return;
+  if (tag === 'BUTTON' && (combo === 'Space' || combo === 'Enter')) return;
+  if (!['keys', 'undo', 'redo'].includes(act) && !B.cursor && !B.rows.size) return;  // nothing selected: keys keep their usual meaning (arrows scroll)
+  e.preventDefault();
+  await keyDo(act);
 });
 
 // edit buttons
 async function edit(op, args){
   let r = await api('builder_edit', op, args);
-  if (r.confirm) {
-    if (!await ask('This item is used by applications', `Applications #${r.confirm.join(', #')} use it. Their stored CVs will stop validating until you re-run or edit them.`, 'Delete anyway', true)) return null;
-    r = await api('builder_edit', op, {...args, force: true});
+  for (;;) {  // each question the server asks, once: undone steps to drop, applications using an item
+    if (r.erase && !args.erase_ok) {
+      if (!await confirmErase(r, op)) return null;
+      args = {...args, erase_ok: true};
+    } else if (r.confirm && !args.force) {
+      if (!await ask('This item is used by applications', `Applications #${r.confirm.join(', #')} use it. Their stored CVs will stop validating until you re-run or edit them.`, 'Delete anyway', true)) return null;
+      args = {...args, force: true};
+    } else break;
+    r = await api('builder_edit', op, args);
   }
   if (!r.ok) { tell('Not changed', (r.errors || []).join('\n')); return null; }
   B.editing = null; B.form = null; applyState(r); drawBuilder(); schedulePreview(); return r;
@@ -808,7 +1442,10 @@ $('bLeft').addEventListener('click', async e => {
     try { localStorage.setItem('bClosed', JSON.stringify([...B.closed])); } catch (err) {}
     drawBuilder(); return;
   }
-  const b = e.target.closest('[data-act]'); if (!b) return;
+  const sb = e.target.closest('[data-sel]'); if (sb) return selBar(sb.dataset.sel);
+  const row = rowFromEvent(e); if (row) return clickRow(row, e);
+  const b = e.target.closest('[data-act]');
+  if (!b) { if (B.rows.size && !e.target.closest('input, label, textarea, select, button, a, .bform, .vpanel, .selbar')) clearRows(); return; }
   const act = b.dataset.act, id = b.dataset.id;
   if (act === 'edit') return openForm(() => {
     if (id.endsWith(DESC)) startForm(id, findOwner(id.slice(0, -DESC.length)).description, null);
@@ -821,20 +1458,20 @@ $('bLeft').addEventListener('click', async e => {
   if (act === 'addheadline') return openForm(() => startForm('new:headline', '', '', ''));
   if (act === 'addcat') return openForm(() => { B.editing = 'new:cat:' + id; });
   if (act === 'formlang') { keepForm(); B.form.lang = b.dataset.l; drawBuilder(); focusForm(); return; }
-  if (act === 'up' || act === 'down') {
+  if (act === 'up' || act === 'down') return moveRows([id], act === 'up' ? -1 : 1);
+  if (act === 'makemain') {
     if (!await canLeave()) return;
-    const list = [B.m.summaries, ...owners().map(o => o.bullets)].find(l => l.some(x => x.id === id));
-    let delta = act === 'up' ? -1 : 1;
-    if (list) {  // jump past the neighbouring original (versions are shown under theirs)
-      const ids = new Set(list.map(x => x.id)), orig = list.filter(x => !(x.alt_of || []).some(a => ids.has(a)));
-      const k = orig.findIndex(x => x.id === id), nb = orig[k + (act === 'up' ? -1 : 1)];
-      if (k < 0 || !nb) return;
-      delta = list.findIndex(x => x.id === nb.id) - list.findIndex(x => x.id === id);
+    const orig = (findItem(id).alt_of || [])[0];
+    if (!await edit('makemain', {id})) return;
+    // The manual CV follows: the new main wording replaces a ticked original, in the new order.
+    const s = B.sel, o = owners().find(o => o.bullets.some(b => b.id === id));
+    if (s.summary_id === orig) s.summary_id = id;
+    if (o && s.bullets[o.id]) {
+      const list = s.bullets[o.id].includes(id) ? s.bullets[o.id] : s.bullets[o.id].map(b => b === orig ? id : b);
+      s.bullets[o.id] = inMasterOrder(grouped(o.bullets).map(b => b.id), list);
     }
-    if (!await edit('move', {id, delta})) return;
-    // The manual CV keeps its own bullet order; follow the new master order for this entry.
-    const o = owners().find(o => o.bullets.some(b => b.id === id));
-    if (o && B.sel.bullets[o.id]) { B.sel.bullets[o.id] = inMasterOrder(grouped(o.bullets).map(b => b.id), B.sel.bullets[o.id]); drawBuilder(); schedulePreview(); }
+    drawBuilder(); schedulePreview();
+    toast(`${id} is now the main wording; ${orig} is a version of it. Undo puts them back.`, 'ok', 5000);
     return;
   }
   if (act === 'del') {
@@ -851,10 +1488,11 @@ $('bLeft').addEventListener('click', async e => {
     keepVer(); await api('save_settings', {CV_ALLOW_GENERATION: 'true'}); B.allowGen = true; drawBuilder(); return;
   }
   if (act === 'gen') { await generateVersions(); return; }
+  if (act === 'translate') { await translateBox(); return; }
   if (act === 'verlang') { keepVer(); B.ver.lang = b.dataset.l; drawBuilder(); focusForm(); return; }  // keepVer saves the text first
   if (act === 'usedraft') {  // both languages into the box; set the box too, since a redraw reads it back
     const d = B.ver.drafts[+b.dataset.i]; document.querySelector('[data-form="ver"] [data-v=text]').value = d[B.ver.lang];
-    B.ver.texts = textsOf(d); drawBuilder(); return;
+    B.ver.texts = textsOf(d); B.ver.trWarn = null; B.ver.trSync = null; drawBuilder(); return;
   }
   if (act === 'savever') {
     keepVer(); const v = B.ver, src = v.id;
@@ -932,7 +1570,7 @@ $('bLeft').addEventListener('keydown', async e => {
 });
 
 // preview, page fit and toolbar
-function schedulePreview(){ clearTimeout(B.timer); B.timer = setTimeout(preview, 250); }
+function schedulePreview(){ clearTimeout(B.timer); B.timer = setTimeout(preview, 250); rememberPicks(); }
 async function preview(){
   const r = await api('builder_preview', B.sel, B.lang);
   $('bErr').textContent = r.errors.length ? 'This CV would be rejected:\n- ' + r.errors.join('\n- ') : '';
@@ -957,10 +1595,20 @@ function setFit(st, r){
 $('bFit').onclick = checkFit;
 $('bLoad').onchange = async () => {
   const v = $('bLoad').value;
-  if (!await canLeave() || (B.selDirty && !await ask('Replace your ticks?', `Your current ticks will be replaced by ${v ? 'application #' + v : 'the defaults'}.`, 'Replace'))) { drawLoad(); return; }
+  const what = v === 'default' ? (B.userDefault ? 'your default' : 'the default') : v === 'builtin' ? 'the built-in default' : 'the CV of application #' + v;
+  // only ticks that are exactly an application's CV can be got back; ask otherwise
+  if (!await canLeave() || ((B.selDirty || !B.app) && !await ask('Replace your ticks?', `Your current ticks will be replaced by ${what}.`, 'Replace'))) { drawLoad(); return; }
   await loadFromApp(v); drawBuilder(); schedulePreview();
 };
-$('bUndo').onclick = async () => { if (!await canLeave()) return; if (await edit('undo', {})) toast('Undid the last change to master.yaml.', 'ok'); };
+$('bSetDefault').onclick = async () => {
+  if (!B.sel) return;
+  if (B.userDefault && !await ask('Replace your default?', 'These ticks become your default, instead of the ones you set before.', 'Replace')) return;
+  const p = {selection: JSON.parse(JSON.stringify(B.sel)), lang: B.lang};
+  await api('builder_save_picks', p, 'default'); B.userDefault = p; drawLoad();
+  toast('Saved as your default. Load ticks → Your default brings these ticks back.', 'ok', 5000);
+};
+$('bUndo').onclick = async () => { if (await canLeave()) await edit('undo', {}); };
+$('bRedo').onclick = async () => { if (await canLeave()) await edit('redo', {}); };
 $('bPdf').onclick = async () => {
   const label = await modal({title: 'Save this CV as a PDF', body: 'It goes to the manual folder inside your PDF folder, and opens.', input: B.app?.role || 'manual', label: 'Role (for the file name)', ok: 'Save PDF'});
   if (label === null) return;
@@ -971,8 +1619,108 @@ $('bPdf').onclick = async () => {
 $('bToApp').onclick = async () => {
   if (!B.app || !await ask(`Replace the CV of #${B.app.id} (${B.app.company})?`, 'Its stored selection and PDF are replaced by these ticks.', 'Replace')) return;
   const j = await follow(await api('builder_save_to_app', B.app.id, B.sel));
-  if (j.error) tell('Not saved', j.error); else { B.selDirty = false; toast(`Saved to #${B.app.id}:\n${j.result}`, 'ok', 6000); }
+  if (j.error) tell('Not saved', j.error); else { B.selDirty = false; rememberPicks(); toast(`Saved to #${B.app.id}:\n${j.result}`, 'ok', 6000); }
 };
+
+// ---------------------------------------------------------------- history
+// The History panel under the master list, like an image editor's: every state of
+// master.yaml, oldest first, with the head (master.yaml now) highlighted and the
+// states after it (the ones undone) greyed out. Undo, Redo and a click on a state only
+// move the head; a change made while undone states exist asks, then drops them.
+const H = {open: false, rows: [], outside: false, seq: 0};
+try { H.open = localStorage.getItem('hOpen') === '1'; } catch (e) {}
+function hTime(t){  // "2026-11-25 14:03:12" -> "14:03" today, "11-24 14:03" before
+  const n = new Date(), today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+  const [d, c = ''] = String(t).split(' ');
+  return d === today ? c.slice(0, 5) : `${d.slice(5)} ${c.slice(0, 5)}`;
+}
+function drawHistHead(){
+  $('hBox').classList.toggle('closed', !H.open);
+  $('hCaret').textContent = H.open ? '▾' : '▴';
+  const u = B.hist?.undo || 0, r = B.hist?.redo || 0;
+  $('hCount').textContent = (u ? `${u} step${u > 1 ? 's' : ''} to undo` : 'nothing to undo') + (r ? ` · ${r} undone` : '');
+}
+async function loadHistPanel(){
+  if (!H.open) return;
+  const seq = ++H.seq; let h;
+  try { h = await api('master_history'); }
+  catch (e) { $('hList').innerHTML = `<div class="hrow bad">${esc(e)}</div>`; return; }
+  if (seq !== H.seq) return;  // a newer refresh has started
+  H.rows = h.rows; H.outside = h.outside; drawHistList();
+}
+const H_TIP = {past: 'Click to go back to this step', future: 'Undone: click to redo up to this step', head: 'master.yaml is this step now'};
+function drawHistList(){
+  const el = $('hList');
+  el.innerHTML = (H.rows.length ? H.rows.map(r => `<div class="hrow ${r.pos}" data-s="${esc(r.stamp)}" title="${esc(`${r.time} · ${r.command}: ${r.title}\n${H_TIP[r.pos]}`)}">
+      <span class="hmark">${r.pos === 'head' ? '▶' : ''}</span><span class="hcmd">${esc(r.command)}</span><span class="t">${esc(r.title)}</span>
+      <span class="small muted">${esc(hTime(r.time))}</span>${r.n ? `<button class="mini hdet" data-det="${esc(r.stamp)}" title="What this step changed">Details</button>` : '<span></span>'}</div>`).join('')
+    : '<div class="hrow empty muted">No changes yet. Each change you make in this tab becomes a step here; Undo and Redo move between them.</div>')
+    + (H.outside ? '<div class="hrow outside">master.yaml was changed outside the app. The next change or Undo keeps that as a step.</div>' : '');
+  const head = el.querySelector('.hrow.head');
+  if (head && (head.offsetTop < el.scrollTop || head.offsetTop + head.offsetHeight > el.scrollTop + el.clientHeight))
+    el.scrollTop = head.offsetTop - el.clientHeight / 2;
+}
+// Before a change that would drop undone steps (the server says how many and which).
+function confirmErase(r, op = ''){
+  const n = r.erase, steps = r.steps || [], s = n > 1;
+  const list = steps.slice(0, 8).map(x => '• ' + x).join('\n') + (steps.length > 8 ? `\n... and ${steps.length - 8} more` : '');
+  const why = ['undo', 'redo', 'goto'].includes(op)
+    ? 'master.yaml was changed outside the app. Keeping that change as a step deletes'
+    : 'This change starts a new line of history from here, and deletes';
+  return ask(`Delete ${n} undone step${s ? 's' : ''}?`,
+    `${why} the step${s ? 's' : ''} you undid (greyed out in History). Redo can't bring ${s ? 'them' : 'it'} back.\n\n${list}`,
+    `Delete and continue`, true);
+}
+function wordDiff(a, b){  // [old, new] as HTML, the words only one of them has marked
+  const A = a.split(/(\s+)/), Bw = b.split(/(\s+)/), n = A.length, m = Bw.length;
+  if (n * m > 250000) return [esc(a), esc(b)];
+  const L = Array.from({length: n + 1}, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === Bw[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  let i = 0, j = 0, o = '', w = '';
+  while (i < n && j < m) {
+    if (A[i] === Bw[j]) { o += esc(A[i++]); w += esc(Bw[j++]); }
+    else if (L[i + 1][j] >= L[i][j + 1]) o += `<del class="hd">${esc(A[i++])}</del>`;
+    else w += `<ins class="hi">${esc(Bw[j++])}</ins>`;
+  }
+  while (i < n) o += `<del class="hd">${esc(A[i++])}</del>`;
+  while (j < m) w += `<ins class="hi">${esc(Bw[j++])}</ins>`;
+  return [o, w];
+}
+function drawChange(c){
+  let body = '';
+  if ((c.type === 'added' || c.type === 'removed') && c.text) body = `<div>${esc(c.text)}</div>`;
+  else if (c.type === 'changed') body = `<div class="hf">` + c.fields.map(f => {
+    const [o, w] = wordDiff(f.old, f.new);
+    return `<span class="k">${esc(f.field)}</span><div>${f.old ? `<div class="o">${o}</div>` : ''}${f.new ? `<div class="n">${w}</div>` : '<div class="muted small">(removed)</div>'}</div>`;
+  }).join('') + '</div>';
+  else if (c.type === 'reordered') body = `<div class="small muted">Before: ${esc(c.old.join(', '))}</div><div class="small">After: ${esc(c.new.join(', '))}</div>`;
+  return `<div class="hc ${esc(c.type)}"><b>${esc(c.label)}</b>${body}</div>`;
+}
+async function showHistDetail(stamp){
+  const d = await api('master_history_detail', stamp);
+  if (!d.ok) { tell('Not found', (d.errors || []).join('\n')); return; }
+  const bg = document.createElement('div'); bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal hdetail" role="dialog" aria-modal="true"><h3>${esc(d.command)} · ${esc(d.time)}</h3>
+    <div class="hdbody">${d.changes.length ? d.changes.map(drawChange).join('') : '<p class="muted">Nothing in the file changed.</p>'}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="primary" data-k="close">Close</button></div></div>`;
+  const done = () => { bg.remove(); document.removeEventListener('keydown', key, true); };
+  const key = e => { e.stopPropagation(); if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); done(); } };
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-k="close"]')) done(); });
+  document.addEventListener('keydown', key, true); document.body.appendChild(bg);
+  bg.querySelector('[data-k="close"]').focus();
+}
+$('hHead').onclick = e => {
+  if (e.target.closest('button')) return;
+  H.open = !H.open; try { localStorage.setItem('hOpen', H.open ? '1' : '0'); } catch (err) {}
+  drawHistHead(); loadHistPanel();
+};
+$('hHead').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === $('hHead')) { e.preventDefault(); $('hHead').click(); } };
+$('hFolder').onclick = () => api('open_folder', 'history');
+$('hList').addEventListener('click', async e => {
+  const det = e.target.closest('[data-det]'); if (det) { await showHistDetail(det.dataset.det); return; }
+  const row = e.target.closest('.hrow[data-s]'); if (!row || row.classList.contains('head')) return;
+  if (await canLeave()) await edit('goto', {stamp: row.dataset.s});
+});
 
 // ---------------------------------------------------------------- rate
 let items = [], cur = null, rlang = null, picked = null, rateWarned = false;
@@ -1171,7 +1919,8 @@ $('settingsForm').addEventListener('input', e => { if (e.target.matches('input[d
 $('saveSettings').onclick = async () => {
   const lc = langChoice(), L = state?.languages;
   if (lc && L && (lc.primary !== L.primary || (lc.secondary || null) !== (L.secondary || null))) {
-    const r = await api('set_languages', lc.primary, lc.secondary);
+    let r = await api('set_languages', lc.primary, lc.secondary);
+    if (r.erase) { if (!await confirmErase(r)) return; r = await api('set_languages', lc.primary, lc.secondary, true); }
     if (!r.ok) { tell('Languages not changed', (r.errors || []).join('\n')); return; }
     const names = [lc.primary, lc.secondary].filter(Boolean).map(langName).join(' + ');
     toast(`Languages: ${names}.` + (r.missing && lc.secondary ? `\n${r.missing} text${r.missing > 1 ? 's have' : ' has'} no ${langName(lc.secondary)} yet: the Master tab marks them.` : ''), 'ok', 8000);
@@ -1182,10 +1931,12 @@ $('saveSettings').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- setup wizard
-// For a first run without master.yaml: the languages and the basics (you, a summary,
-// your jobs with a few bullets, education). It writes a first master.yaml; everything
-// else is added in the Master tab. Nothing here is written for you: every text is yours.
-const WSTEPS = ['Languages', 'About you', 'Summary', 'Experience', 'Education', 'Create'];
+// For a first run without master.yaml. After the languages, three ways to start: the
+// sample master (every text a placeholder, replaced in the Master tab), an import from
+// a PDF of the user's CV (only text found in the PDF is kept), or the short form below
+// (you, a summary, your jobs with a few bullets, education). Nothing is written for the
+// user: every text is theirs, the PDF's, or a visible placeholder.
+const WSTEPS = ['Start', 'About you', 'Summary', 'Experience', 'Education', 'Create'];
 const newJob = () => ({title: {}, company: '', location: '', start: '', end: '', current: false, bullets: [{tags: ''}]});
 const newEdu = () => ({degree: {}, institution: '', start: '', end: '', expected: false});
 let W = null;
@@ -1233,7 +1984,13 @@ function drawWizard(){
     const opts = (cur, none) => (none ? `<option value="">None: one language only</option>` : '') + (state?.language_choices || []).map(c => `<option value="${c.code}" ${c.code === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
     h += `<div class="wgrid"><label class="small">Main language<select data-w="primary">${opts(W.primary)}</select></label>
       <label class="small">Second language (optional)<select data-w="secondary">${opts(W.secondary, true)}</select></label></div>
-      <p class="small muted">You write each text in both languages, and each CV comes out in one of them: the posting's language when it is one of yours, otherwise the main one. The main language is required on everything; the second can be filled in over time. You can change both later in Settings.</p>
+      <p class="small muted">Each CV comes out in one of them: the posting's language when it is one of yours, otherwise the main one. The main language is required on everything; the second can be filled in over time. You can change both later in Settings.</p>
+      <b>How do you want to start?</b>
+      <div class="wchoices">
+        <button class="wchoice rec" data-wact="sample"><b>Start from the sample</b><span>A complete master resume filled with placeholders such as "(Company name)" and Lorem ipsum, showing every kind of item. You replace them with your own words in the Master tab.</span></button>
+        <button class="wchoice" data-wact="pdf"><b>Import my CV from a PDF</b><span>${state?.local ? 'The model on this PC' : "The Anthropic API (your CV's text is sent to it)"} sorts your CV's text into a master. Only text found word for word in your PDF is kept, and you see what was left out. Takes a few minutes.</span></button>
+        <button class="wchoice" data-wact="next"><b>Fill in a short form</b><span>Your name, a summary, your jobs and your education, step by step.</span></button>
+      </div>
       <p class="small">Already have a master.yaml or an old data folder? <button class="mini" onclick="wizImport()">Import it instead</button></p>`;
   }
   if (st === 1) h += `<div class="wgrid">${wIn('profile.name', 'Full name')}${wIn('profile.location', 'Location (optional)', 'e.g. Lisbon, Portugal')}
@@ -1268,8 +2025,15 @@ function drawWizard(){
       <li>1 summary, ${jobs} job${jobs > 1 ? 's' : ''} with ${bullets} bullet${bullets === 1 ? '' : 's'}, ${W.education.length} education entr${W.education.length === 1 ? 'y' : 'ies'}</li></ul>
       <p class="small muted">Next, in the Master tab: add skills (+ line), projects, more bullets, and other versions of an item. ${two ? `Texts you left empty in ${esc(wname(W.secondary))} are marked there; ${esc(wname(W.secondary))} CVs leave those items out until you add them.` : ''}</p>`;
   }
-  h += `<div class="row" style="margin-top:14px">${st ? '<button data-wact="back">Back</button>' : ''}<span class="grow"></span>
-    ${st < WSTEPS.length - 1 ? '<button class="primary" data-wact="next">Next</button>' : '<button class="primary" data-wact="create">Create my master resume</button>'}</div></div>`;
+  if (st) h += `<div class="row" style="margin-top:14px"><button data-wact="back">Back</button><span class="grow"></span>
+    ${st < WSTEPS.length - 1 ? '<button class="primary" data-wact="next">Next</button>' : '<button class="primary" data-wact="create">Create my master resume</button>'}</div>`;
+  h += '</div>';
+  if (W.importing) { const I = W.importing;
+    h = `<div class="card"><h3 style="font-size:17px">Importing ${esc(I.file)}</h3>
+      <p class="muted" style="margin:0 0 10px">Your CV's text is being sorted into a master resume. Every text is then checked against the PDF, and only what is found there word for word is kept.</p>
+      <p><b>${fmtSecs(Date.now() - I.started)}</b>${I.chars ? ` · ${I.chars.toLocaleString()} characters written by the model` : ' · waiting for the model'}</p>
+      <pre class="job" style="max-height:220px">${esc((I.lines || []).join('\n'))}</pre></div>`;
+  }
   $('wizard').innerHTML = h;
 }
 $('wizard').addEventListener('input', e => { const k = e.target.dataset.w; if (k) wset(k, e.target.type === 'checkbox' ? e.target.checked : e.target.value); });
@@ -1293,6 +2057,8 @@ $('wizard').addEventListener('click', async e => {
   if (a === 'addedu') W.education.push(newEdu());
   if (a === 'deledu') W.education.splice(i, 1);
   if (a === 'create') return wizCreate();
+  if (a === 'sample') return wizSample();
+  if (a === 'pdf') return wizPdf();
   drawWizard();
   if (a === 'next' || a === 'back') $('tab-welcome').scrollTop = 0;
 });
@@ -1306,9 +2072,38 @@ async function wizCreate(){
     education: W.education.map(e => ({degree: keep(e.degree), institution: e.institution, start: e.start.trim(), end: e.end.trim(), expected: e.expected}))};
   const r = await api('create_master', data);
   if (!r.ok) { tell('The master resume was not created', (r.errors || []).join('\n')); return; }
+  await wizDone(r, 'Your master resume is ready. Add skills, projects and more bullets here.');
+}
+const wizLangs = () => ({primary: W.primary, secondary: W.secondary || null});
+async function wizDone(r, msg){
   W = null; state = r; setLangs(r.languages?.list); await refreshState();
-  toast('Your master resume is ready. Add skills, projects and more bullets here.', 'ok', 7000);
-  showTab('master');
+  toast(msg, 'ok', 8000); showTab('master');
+}
+async function wizSample(){
+  const r = await api('create_sample_master', wizLangs());
+  if (!r.ok) { tell('The sample could not be set up', (r.errors || []).join('\n')); return; }
+  await wizDone(r, 'The sample master is ready. Replace each placeholder (marked "sample text") with your own words.');
+}
+async function wizPdf(){
+  const r = await api('import_pdf', wizLangs());
+  if (!r || r.cancelled) return;
+  W.importing = {file: r.file, started: Date.now(), lines: [], chars: 0};
+  drawWizard();
+  const j = await follow(r.job, j => { if (!W?.importing) return; W.importing.lines = j.lines; W.importing.chars = j.progress?.chars || 0; drawWizard(); }, 1000);
+  W.importing = null;
+  if (j.error) {
+    drawWizard();
+    tell('Your master resume could not be built from this PDF', `${j.error}\n\nNothing was written. You can try another PDF, start from the sample, or fill in the short form.`);
+    return;
+  }
+  const v = j.result, c = v.counts || {}, more = (xs, n) => xs.slice(0, n).map(x => '• ' + x).join('\n') + (xs.length > n ? `\n…and ${xs.length - n} more` : '');
+  let body = `Imported: ${c.jobs} job(s), ${c.projects} project(s), ${c.bullets} bullet(s), ${c.education} education entr${c.education === 1 ? 'y' : 'ies'}, ${c['skill lines']} skill line(s).`;
+  if ((v.notes || []).length) body += '\n\n' + v.notes.join('\n');
+  if ((v.dropped || []).length) body += `\n\nLeft out, because it wasn't found in the PDF as written (add it by hand if it belongs):\n${more(v.dropped, 12)}`;
+  if ((v.placeholders || []).length) body += `\n\nFilled with a placeholder, marked "sample text" (replace it with your own words):\n${more(v.placeholders, 8)}`;
+  body += '\n\nThe model also added tags to each item; check them in the Master tab.';
+  await tell('Your master resume was imported', body);
+  await wizDone(await api('get_state'), 'Your imported master resume is ready. Check it here.');
 }
 async function wizImport(){
   await importData(); await refreshState();

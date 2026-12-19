@@ -22,6 +22,8 @@ FROZEN = bool(getattr(sys, "frozen", False))  # running as the PyInstaller-built
 # Read-only resources (templates) ship inside the app bundle when frozen.
 RESOURCES = Path(getattr(sys, "_MEIPASS", ROOT)) if FROZEN else ROOT
 TEMPLATES_DIR = RESOURCES / "templates"
+# The placeholder master a new user starts from (also the README's example).
+SAMPLE_MASTER = RESOURCES / "examples" / "master.sample.yaml"
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 DEFAULT_PDF_NAME = "{name}_CV_{role}_{LANG}"

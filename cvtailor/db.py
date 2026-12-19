@@ -147,6 +147,25 @@ MIGRATIONS: list[str] = [
     ALTER TABLE unsafe_items DROP COLUMN en;
     ALTER TABLE unsafe_items DROP COLUMN pt;
     """,
+    # 5: the master reviewer (review.py). review_cache keeps the model's answers per
+    # (model, question, item text); review_dismissed the findings the user marked
+    # "won't fix", by a key that changes when the texts they are about change.
+    """
+    CREATE TABLE review_cache (
+      key TEXT PRIMARY KEY,
+      answer TEXT NOT NULL,
+      model TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE review_dismissed (
+      key TEXT PRIMARY KEY,
+      rule TEXT NOT NULL,
+      item_id TEXT NOT NULL,
+      message TEXT,
+      note TEXT,
+      created_at TEXT NOT NULL
+    );
+    """,
 ]
 
 JSON_COLUMNS = ("job_tags", "route_candidates", "selection", "llm_selection", "trimmed",

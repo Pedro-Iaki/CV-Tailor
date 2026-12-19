@@ -1,0 +1,289 @@
+# Rules of the master reviewer (cvtailor/review.py).
+#
+# The reviewer only REPORTS: it never edits or writes CV text. Each rule says what it
+# looks for, why, and where the advice comes from, so the list can be curated by hand.
+# Turn a rule off (disabled: [ids]) or change its severity in Data/review_rules.yaml,
+# not here (see review.py).
+#
+# Fields:
+#   id        stable name, used for dismissals and overrides
+#   title     short label shown in the report
+#   check     code: a deterministic check in review.py (CODE_CHECKS[id])
+#             llm:  asked of the model, one item at a time (see `ask`)
+#   scope     what it applies to: summary, headline, description, bullet, entry, skill, master
+#   owners    bullets only: limit to bullets of these entries (job, project, education)
+#   langs     the languages it applies to (absent: every language)
+#   severity  high: fix before sending CVs | medium: worth fixing | low: polish | info: a hint
+#   why       the reason, shown with each finding
+#   sources   where the advice comes from (several agree; none is the only basis)
+#   params    settings of a code check
+#   ask       llm rules: the question; "fail" means the item does not meet it
+#   quote     llm rules: required (the finding must quote the text it is about) or optional
+
+version: 1
+
+rules:
+  # ------------------------------------------------------------ the master file itself
+
+  - id: placeholder
+    title: Sample placeholder text
+    check: code
+    scope: [summary, headline, description, bullet, entry, skill]
+    severity: high
+    why: The text is still the sample's "(...)" or Lorem ipsum, not yours, and it can end up on a CV.
+
+  - id: missing-translation
+    title: Missing text in a language
+    check: code
+    scope: [summary, headline, description, bullet, entry, skill]
+    severity: medium
+    why: CVs in that language leave the item out (a job or education entry without it can't be shown at all).
+
+  # ------------------------------------------------------------ wording (code checks)
+
+  - id: weak-opener
+    title: Weak opening phrase
+    check: code
+    scope: [bullet]
+    severity: medium
+    why: Phrases like "responsible for" or "helped" describe a duty, not what you did. Start with what you did.
+    sources:
+      - https://content.sph.harvard.edu/wwwhsph/sites/36/2016/06/Resume-Guide-June-2016.pdf
+      - https://career.arizona.edu/resources/write-impressive-bullet-points-using-apr-format/
+      - https://cpd.emory.edu/resources/creating-impressive-resume-bullets/
+    params:
+      en: [responsible for, helped, helped to, assisted, assisted in, assisted with, worked on,
+           worked with, participated in, involved in, duties included, duties include,
+           tasked with, in charge of, was part of]
+      pt: [responsável por, responsavel por, ajudei, ajudei a, auxiliei, auxiliei na, auxiliei no,
+           participei de, participei da, participei do, participei na, participei no, envolvido em,
+           envolvida em, atuei em, atuei na, atuei no, atuei nos, atuei nas, trabalhei em,
+           trabalhei na, trabalhei no, trabalhei com, fiz parte, encarregado de, encarregada de]
+
+  - id: first-person
+    title: First-person pronoun
+    check: code
+    scope: [bullet, description]
+    severity: low
+    why: CV lines leave out "I" and "my"; the reader knows it's you.
+    sources:
+      - https://www.coloradocollege.edu/offices/careercenter/documents/guides/resumeguide
+    params:
+      en: [i, my, me, mine, myself]
+      pt: [eu, meu, minha, meus, minhas]
+
+  - id: buzzword
+    title: Cliché or unproven adjective
+    check: code
+    scope: [summary, headline, bullet]
+    severity: low
+    why: Words like "results-driven" or "proativo" claim a trait without showing it. A concrete result shows it better.
+    sources:
+      - https://www.kdnuggets.com/5-common-data-science-resume-mistakes-to-avoid
+      - https://www.toptal.com/resume/career-center/top-tech-resume-mistakes-what-to-avoid-and-how-to-fix-them
+      - https://fastcompanybrasil.com/worklife/3-dicas-ouro-prender-atencao-recrutador-curriculo/
+    params:
+      en: [results-driven, results-oriented, result-oriented, detail-oriented, team player,
+           hard-working, hardworking, self-motivated, self-starter, go-getter, passionate,
+           proactive, synergy, think outside the box, out-of-the-box, rockstar, ninja,
+           guru, highly motivated, fast learner, quick learner]
+      pt: [proativo, proativa, focado em resultados, focada em resultados,
+           orientado a resultados, orientada a resultados, apaixonado, apaixonada, sinergia,
+           trabalho em equipe, multitarefa, esforçado, esforçada,
+           comunicativo, comunicativa, aprendizado rápido, fora da caixa]
+
+  - id: gerund-opener
+    title: Starts with an -ing verb
+    check: code
+    scope: [bullet]
+    severity: low
+    why: A bullet reads stronger as something done ("Built", "Construí") than as an ongoing activity ("Building", "Construindo").
+    sources:
+      - https://www.nbcsandiego.com/news/business/money-report/dont-make-these-5-biggest-resume-mistakes-say-harvard-career-experts-and-examples-of-what-to-do-instead/2493983/?amp=1
+    params:
+      en: {suffix: ing, except: [during, string, bring, ring, thing, spring, king, nothing, something, anything, everything]}
+      pt: {suffix: ndo, except: [quando, segundo, mundo, fundo]}
+
+  - id: repeated-opener
+    title: Same opening word in one entry
+    check: code
+    scope: [bullet]
+    severity: low
+    why: Bullets of one job or project that all start with the same verb read as a list of the same thing. Vary the verbs.
+    sources:
+      - https://career.arizona.edu/resources/write-impressive-bullet-points-using-apr-format/
+
+  - id: bullet-length
+    title: Bullet too long or too short
+    check: code
+    scope: [bullet]
+    severity: low
+    why: Long bullets wrap to three lines and get skimmed; very short ones rarely say what changed.
+    sources:
+      - https://careerhub.uwaterloo.ca/sections/Marketing/writing-effective-bullet-points-for-a-resume.html
+    params: {min_chars: 50, max_chars: 230}
+
+  - id: summary-length
+    title: Summary too long or too short
+    check: code
+    scope: [summary]
+    severity: low
+    why: A summary is read in seconds. Two or three lines fit; a paragraph doesn't.
+    params: {min_chars: 120, max_chars: 450}
+
+  - id: no-number-in-entry
+    title: No number in any bullet of a job
+    check: code
+    scope: [bullet]
+    owners: [job]
+    severity: info
+    why: A number (scale, time saved, users, %) is the quickest proof of impact. Not every bullet needs one, but a job with none at all reads as a list of duties.
+    sources:
+      - https://www.bu.edu/eng/files/2022/07/Better-Bullet-Points-for-Resumes.pdf
+      - https://www.haverford.edu/sites/default/files/Center/CCPA/creating-a-strong-bullet-point-flyer.pdf
+
+  - id: end-punctuation
+    title: Inconsistent final period
+    check: code
+    scope: [bullet]
+    severity: low
+    why: Most of your bullets end one way (with or without a period); these end the other way.
+
+  - id: typography
+    title: Spacing or bracket slip
+    check: code
+    scope: [summary, headline, description, bullet, entry]
+    severity: low
+    why: Double spaces, a space before punctuation or an unclosed bracket look careless on a printed page.
+
+  # ------------------------------------------------------------ across languages
+
+  - id: translation-numbers
+    title: Numbers differ between languages
+    check: code
+    scope: [summary, headline, description, bullet, entry]
+    severity: high
+    why: The same item should state the same numbers in every language. One of them is probably out of date.
+
+  - id: translation-names
+    title: Names differ between languages
+    check: code
+    scope: [summary, headline, description, bullet]
+    severity: medium
+    why: Tool and product names (PySpark, AWS, BigQuery) stay the same in a translation. A name in only one language usually means a part was not translated, or one version was edited later.
+
+  - id: translation-length
+    title: Translations of very different length
+    check: code
+    scope: [summary, description, bullet]
+    severity: low
+    why: A translation much shorter or longer than its original often leaves out or adds a part.
+    params: {min_ratio: 0.65, max_ratio: 1.6, min_chars: 60}
+
+  # ------------------------------------------------------------ across the master
+
+  - id: near-duplicate
+    title: Two items say almost the same
+    check: code
+    scope: [summary, bullet]
+    severity: medium
+    why: Two near-identical bullets can land on the same CV. If one rewords the other, mark it as a version (alt_of) so only one is picked; otherwise make them distinct.
+    params: {min_similarity: 0.6}
+
+  - id: skill-unlisted
+    title: Tool used in bullets but not in skills
+    check: code
+    scope: [master]
+    severity: info
+    why: Recruiters and ATS filters scan the skills section. A tool you show in bullets but don't list there is easy to miss.
+    sources:
+      - https://www.datacamp.com/blog/data-engineer-resume
+
+  - id: skill-unproven
+    title: Hands-on skill with no evidence
+    check: code
+    scope: [skill]
+    severity: info
+    why: A hands-on skill that no bullet, summary or description shows reads as an inventory. Add evidence, or list it at a lower level.
+    sources:
+      - https://www.kdnuggets.com/5-common-data-science-resume-mistakes-to-avoid
+
+  # ------------------------------------------------------------ judgement (LLM, one item at a time)
+
+  - id: impact
+    title: No result or reason
+    check: llm
+    scope: [bullet]
+    owners: [job, project]
+    severity: medium
+    quote: optional
+    why: A bullet that only names a task leaves the reader guessing whether it mattered.
+    sources:
+      - https://career.arizona.edu/resources/write-impressive-bullet-points-using-apr-format/
+      - https://ocs.yale.edu/resources/writing-impactful-resume-bullets/
+    ask: >-
+      Does the bullet say what the work achieved or why it mattered: a result, a scale,
+      who used it, or what it made possible? A number is not required. Fail only when
+      it reads as a bare task or duty.
+
+  - id: specific
+    title: Vague wording
+    check: llm
+    scope: [bullet, summary]
+    severity: medium
+    quote: required
+    why: Generalities ("improved processes", "worked with data") could be on anyone's CV.
+    sources:
+      - https://www.kdnuggets.com/5-common-data-science-resume-mistakes-to-avoid
+    ask: >-
+      Is it concrete about what was done and how? Fail only when a phrase is so general
+      it could describe almost anyone's work ("improved processes", "handled data",
+      "various tasks"). Quote that phrase.
+
+  - id: readable
+    title: Hard to read in one pass
+    check: llm
+    scope: [bullet]
+    severity: low
+    quote: optional
+    why: A recruiter skims. A bullet that crams several unrelated things, or is a run of tool names, gets skipped.
+    ask: >-
+      Can a recruiter grasp it in one quick read? Fail when it packs several unrelated
+      achievements together, is mostly a list of tool names, or has a sentence that has
+      to be read twice.
+
+  - id: capability
+    title: Reads like a changelog
+    check: llm
+    scope: [bullet, description]
+    owners: [project]
+    severity: medium
+    quote: required
+    why: A project bullet should show what the project is or does (a capability, a design decision and why it matters), not a log of recent changes.
+    ask: >-
+      Does it present what the project is or does (a capability or design decision),
+      rather than a history of changes ("Added...", "Refactored...", "Updated...",
+      "Switched to...")? Fail only for the changelog style, and quote the phrase.
+
+  - id: summary-focus
+    title: Summary doesn't say who you are
+    check: llm
+    scope: [summary]
+    severity: medium
+    quote: optional
+    why: In a few seconds the summary should give your role, your level or years, and one strength that sets you apart.
+    ask: >-
+      Does it say what the candidate does (role or field), their level or years of
+      experience, and at least one specific strength or result? Fail when one of those
+      is missing or it is mostly generic adjectives. Say which part is missing.
+
+  - id: context
+    title: Description gives no context
+    check: llm
+    scope: [description]
+    severity: low
+    quote: optional
+    why: The line above the bullets should tell a reader what the company or project does, so the bullets make sense.
+    ask: >-
+      Does it tell a reader who has never heard of it what the company or project does
+      (and for whom, or at what scale)? Fail when it does not.

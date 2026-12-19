@@ -35,7 +35,8 @@ from cvtailor.facts import (
 )
 from cvtailor.generation import apply_approved, create_proposals, ensure_enabled, format_proposal, review
 from cvtailor.llm import LLMError
-from cvtailor.master import MasterError
+from cvtailor.master import MasterError, placeholder_texts
+from cvtailor.pdf_import import ImportFailed
 from cvtailor.pipeline import (
     IO,
     Context,
@@ -70,7 +71,7 @@ app = typer.Typer(add_completion=False, no_args_is_help=True,
 
 # ValueError covers bad JSON in render-file; ValidationError covers a selection file of the wrong shape.
 KNOWN_ERRORS = (PipelineError, MasterError, PdfEngineMissing, LLMError, PageFitError, FactError,
-                ValidationError, ValueError)
+                ValidationError, ValueError, ImportFailed)
 
 
 def _ctx() -> Context:
@@ -145,6 +146,10 @@ def validate_master() -> None:
     n_bullets = sum(len(e.bullets) for e in [*base.jobs, *base.projects, *base.education])
     typer.echo(f"master ok: {len(base.summaries)} summaries, {len(base.jobs)} jobs, {n_bullets} bullets, "
                f"{len(base.projects)} projects, {len(base.education)} education entries")
+    placeholders = placeholder_texts(base)
+    if placeholders:
+        typer.secho(f"  {len(placeholders)} text(s) still hold sample placeholders (\"(...)\" or Lorem ipsum), "
+                    f"for example {placeholders[0][1]}: replace them before sending a CV", fg=typer.colors.YELLOW)
     n_facts = len(load_facts(ctx.db()))
     n_unsafe = len(load_unsafe(ctx.db()))
     typer.echo(f"generated text: {n_facts} approved fact(s), {n_unsafe} unsafe item(s) awaiting promotion"
@@ -164,6 +169,94 @@ def validate_master() -> None:
     if bad:
         typer.echo("  stale variants are not used for routing. Fix with: apply.py regen <id> && "
                    "apply.py approve <id> --name <name> --replace")
+
+
+@app.command("review-master")
+def review_master(
+    use_llm: bool = typer.Option(False, "--llm", help="Ask the model's judgement rules about every item it has no answer for yet (one call per item). Without it, earlier answers are still shown."),
+    as_json: bool = typer.Option(False, "--json", help="Print the report as JSON."),
+    min_severity: str = typer.Option("info", "--min", help="Lowest severity shown: high, medium, low or info."),
+    show_dismissed: bool = typer.Option(False, "--dismissed", help="Also list findings marked won't fix."),
+) -> None:
+    """Review master.yaml against the reviewer's rules (cvtailor/review_rules.yaml). Reports only; never edits."""
+    from cvtailor.review import SEVERITIES, RulesError, run_review
+    if min_severity not in SEVERITIES:
+        raise typer.BadParameter(f"--min must be one of {', '.join(SEVERITIES)}")
+    ctx = _ctx()
+    try:
+        rep = run_review(ctx, mode="llm" if use_llm else "cached", on_progress=None if as_json else
+                         lambda n, total, i: typer.echo(f"\r  asking the model: {n}/{total} {i:<30}", nl=False, err=True))
+    except MasterError as e:
+        typer.secho(f"{ctx.cfg.master_path}: {len(e.errors)} problem(s); run validate-master", fg=typer.colors.RED, err=True)
+        raise typer.Exit(1)
+    except (RulesError, LLMError) as e:
+        typer.secho(str(e), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1)
+    if use_llm and not as_json:
+        typer.echo("", err=True)
+    if as_json:
+        typer.echo(json.dumps(rep.as_dict(), ensure_ascii=False, indent=1))
+        return
+    limit = SEVERITIES.index(min_severity)
+    shown = [f for f in rep.findings if SEVERITIES.index(f.severity) <= limit]
+    colors = {"high": typer.colors.RED, "medium": typer.colors.YELLOW, "low": typer.colors.CYAN, "info": None}
+    for sev in SEVERITIES[:limit + 1]:
+        group = [f for f in shown if f.severity == sev]
+        if not group:
+            continue
+        typer.secho(f"\n{sev.upper()} ({len(group)})", fg=colors[sev], bold=True)
+        for f in group:
+            typer.echo(f"  {f.item_id}  [{f.rule}{', model' if f.tier == 'llm' else ''}] {f.message}")
+            if f.quote and f.quote.lower() not in f.message.lower():
+                typer.echo(f'      "{f.quote}"')
+    if show_dismissed and rep.dismissed:
+        typer.secho(f"\nWON'T FIX ({len(rep.dismissed)})", bold=True)
+        for f in rep.dismissed:
+            typer.echo(f"  {f.item_id}  [{f.rule}] {f.message}")
+    c = rep.counts()
+    typer.echo("\n" + ", ".join(f"{c[s]} {s}" for s in SEVERITIES)
+               + (f"; {len(rep.dismissed)} marked won't fix" if rep.dismissed else ""))
+    if rep.llm and (rep.llm.asked or rep.llm.cached):
+        typer.echo(f"model: {rep.llm.asked} item(s) asked, {rep.llm.cached} from earlier runs"
+                   + (f", {rep.llm.unasked} changed since (run with --llm)" if rep.llm.unasked else "")
+                   + (f"; {rep.usage.line()}" if rep.usage is not None else ""))
+    for n in rep.notes:
+        typer.secho(f"note: {n}", fg=typer.colors.YELLOW)
+
+
+@app.command("init-master")
+def init_master(
+    pdf: Optional[Path] = typer.Option(None, "--from-pdf", exists=True, dir_okay=False,
+                                       help="Build it from a PDF of your CV (with the configured model) "
+                                            "instead of the sample."),
+    primary: str = typer.Option("en", "--lang", help="Main language code."),
+    secondary: Optional[str] = typer.Option("pt", "--second", help="Second language code ('none' for one)."),
+) -> None:
+    """Write a first master.yaml: the placeholder sample, or an import from your CV's PDF."""
+    def go() -> None:
+        from cvtailor.master_edit import EditError, create_sample_master
+        cfg = Config.from_env()
+        langs = {"primary": primary, "secondary": None if (secondary or "none") == "none" else secondary}
+        if pdf is None:
+            try:
+                create_sample_master(cfg.master_path, langs)
+            except EditError as e:
+                _fail("; ".join(e.errors))
+            typer.echo(f"wrote {display_path(cfg.master_path)} from the sample: replace every \"(...)\" "
+                       "and Lorem ipsum text with your own")
+            return
+        from cvtailor.pdf_import import import_pdf
+        report = import_pdf(cfg, pdf, langs, cfg.master_path, log=typer.echo)
+        c = report.counts
+        typer.echo(f"imported {c['jobs']} job(s), {c['projects']} project(s), {c['bullets']} bullet(s), "
+                   f"{c['education']} education entr(ies), {c['skill lines']} skill line(s)")
+        for n in report.notes:
+            typer.echo(f"  {n}")
+        for d in report.dropped:
+            typer.secho(f"  left out (not in the PDF as written): {d}", fg=typer.colors.YELLOW)
+        for x in report.placeholders:
+            typer.secho(f"  placeholder: {x}", fg=typer.colors.YELLOW)
+    _run(go)
 
 
 @app.command("render-file")

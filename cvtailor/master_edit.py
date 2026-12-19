@@ -3,17 +3,17 @@
 The master is the user's own file (trust level 1): this module only applies changes
 the user makes by hand in the builder. Every operation loads the file (ruamel.yaml
 round-trip, so comments, quotes and order survive), changes one thing, validates the
-whole master with the same checks as `validate-master`, and only then writes it. The
-previous version goes to a history folder (the newest HISTORY_KEEP are kept) so
-`undo` can restore it. Invalid results are rejected, never repaired.
+whole master with the same checks as `validate-master`, and only then writes it as a
+new state of the history (master_history.History: the newest HISTORY_KEEP states are
+kept). Undo, redo and goto move the history's head and add nothing; a change made
+after an undo drops the undone states (the app asks first). Invalid results are
+rejected, never repaired.
 """
 
 from __future__ import annotations
 
 import io
 import re
-import shutil
-import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -22,13 +22,14 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
-from .config import folder_slug
+from .config import SAMPLE_MASTER, folder_slug
 from .langs import LANGUAGES
 from .langs import name as lang_name
 from .master import MasterError, parse_master
+from .master_history import STAMP_RE, History
 from .schema import TIERS, Languages, Master
 
-HISTORY_KEEP = 30
+HISTORY_KEEP = 300
 _TEXT_KINDS = ("summary", "bullet", "description", "headline")
 _ENTRY_KINDS = ("job", "project", "education")
 # Entry fields the builder can change: name -> (kinds, how it is written)
@@ -158,6 +159,13 @@ def _need_primary(texts: dict[str, str], langs: list[str], what: str = "text") -
         raise EditError([f"the {lang_name(langs[0])} {what} can't be empty"])
 
 
+def _alt_ids(value: Any) -> list[str]:
+    """alt_of as a list (it may be one id or a list of ids)."""
+    if not value:
+        return []
+    return [str(value)] if isinstance(value, str) else [str(v) for v in value]
+
+
 def _clean_tags(tags: Any) -> list[str]:
     if isinstance(tags, str):
         tags = re.split(r"[,\s]+", tags)
@@ -243,10 +251,61 @@ def create_master(path: Path, data: dict[str, Any]) -> Master:
     return master
 
 
+def _rekey_languages(node: Any, langs: list[str]) -> None:
+    """Give every per-language text of a sample document the texts of `langs`: a
+    language the sample has keeps its text, any other gets the English one (they are
+    placeholders, not translations). Languages not in `langs` are removed."""
+    if isinstance(node, dict):
+        keys = [k for k in node if k in LANGUAGES]
+        if keys:
+            old = {k: node[k] for k in keys}
+            pos = list(node).index(keys[0])
+            for k in keys:
+                del node[k]
+            for i, code in enumerate(langs):
+                node.insert(pos + i, code, old.get(code, old.get("en", next(iter(old.values())))))
+        for v in node.values():
+            _rekey_languages(v, langs)
+    elif isinstance(node, list):
+        for v in node:
+            _rekey_languages(v, langs)
+
+
+def create_sample_master(path: Path, languages: dict[str, Any], sample: Path = SAMPLE_MASTER) -> Master:
+    """Write the sample master (every text a placeholder) as a first master.yaml, in
+    the chosen languages. Never replaces an existing file."""
+    path = Path(path)
+    if path.exists():
+        raise EditError([f"{path.name} already exists; edit it in the Master tab"])
+    try:
+        langs = Languages.model_validate(languages or {}).codes
+    except Exception as e:  # noqa: BLE001 - shown to the user
+        raise EditError([f"languages: {e}"]) from None
+    ed = MasterEditor(path, path.parent / "master-history")
+    doc = _yaml().load(Path(sample).read_text(encoding="utf-8"))
+    for key in ("languages", "profile", "summaries", "projects", "jobs", "education", "skills"):
+        if key in doc and key != "languages":
+            _rekey_languages(doc[key], langs)
+    lang_node = CommentedMap([("primary", langs[0]), ("secondary", langs[1] if len(langs) > 1 else None)])
+    lang_node.fa.set_flow_style()
+    doc["languages"] = lang_node
+    text = ed.dump(doc)
+    try:
+        master = parse_master(yaml.safe_load(text))
+    except MasterError as e:
+        raise EditError(e.errors) from None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8", newline="")
+    tmp.replace(path)
+    return master
+
+
 class MasterEditor:
     def __init__(self, path: Path, history_dir: Path):
         self.path = Path(path)
         self.history = Path(history_dir)
+        self.hist = History(self.history, self.path)
 
     # ------------------------------------------------------------ io
 
@@ -258,36 +317,83 @@ class MasterEditor:
         _yaml().dump(doc, buf)
         return _space_braces(buf.getvalue())
 
-    def commit(self, doc: CommentedMap) -> Master:
-        """Validate the changed document and write it, keeping the old file in history."""
+    def commit(self, doc: CommentedMap, command: str = "Edit") -> Master:
+        """Validate the changed document and write it as a new state of the history
+        (dropping any undone states: the app asks first)."""
         text = self.dump(doc)
         try:
             master = parse_master(yaml.safe_load(text))
         except MasterError as e:
             raise EditError(e.errors) from None
-        self.history.mkdir(parents=True, exist_ok=True)
-        stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns():020d}"
-        shutil.copy2(self.path, self.history / f"master-{stamp}.yaml")
-        tmp = self.path.with_name(self.path.name + ".tmp")
-        tmp.write_text(text, encoding="utf-8", newline="")
-        tmp.replace(self.path)
-        for old in sorted(self.history.glob("master-*.yaml"))[:-HISTORY_KEEP]:
-            old.unlink()
+        self.hist.commit(text, command, keep=HISTORY_KEEP)
+        return master
+
+    # ------------------------------------------------------------ history
+    # A line of states with a head (master_history.History). Commands add a state;
+    # undo, redo and goto only move the head, adding nothing.
+
+    def _check(self, stamp: str) -> Master:
+        """The master a state holds, if it passes today's checks."""
+        try:
+            text = self.hist.text(stamp)
+        except OSError:
+            raise EditError([f"version {stamp} is no longer in the history"]) from None
+        try:
+            return parse_master(yaml.safe_load(text))
+        except MasterError as e:
+            raise EditError(["that version doesn't pass today's checks:", *e.errors]) from None
+        except yaml.YAMLError as e:
+            raise EditError([f"that version can't be read: {e}"]) from None
+
+    def _move(self, stamp: str) -> Master:
+        master = self._check(stamp)
+        self.hist.move(stamp)
         return master
 
     def history_count(self) -> int:
-        return len(list(self.history.glob("master-*.yaml"))) if self.history.exists() else 0
+        """How many states the history holds."""
+        return len(self.hist.stamps())
+
+    def undo_count(self) -> int:
+        """How many steps Undo can still take."""
+        return self.hist.state()["undo"]
+
+    def redo_count(self) -> int:
+        return self.hist.state()["redo"]
+
+    def can_redo(self) -> bool:
+        return self.redo_count() > 0
+
+    def erases(self, move: bool = False) -> int:
+        """How many undone states the next command (or, `move`, the next undo, redo or
+        goto) would drop."""
+        return self.hist.erases(move)
 
     def undo(self) -> Master:
-        """Restore the version before the last change made here."""
-        versions = sorted(self.history.glob("master-*.yaml")) if self.history.exists() else []
-        if not versions:
+        """Move the head one state back (an edit made outside the app is kept first)."""
+        self.hist.sync()
+        target = self.hist.neighbour(-1)
+        if target is None:
             raise EditError(["nothing to undo"])
-        last = versions[-1]
-        master = parse_master(yaml.safe_load(last.read_text(encoding="utf-8")))
-        shutil.copy2(last, self.path)
-        last.unlink()
-        return master
+        return self._move(target)
+
+    def redo(self) -> Master:
+        """Move the head one state forward, to the newest undone one."""
+        self.hist.sync()
+        target = self.hist.neighbour(1)
+        if target is None:
+            raise EditError(["nothing to redo"])
+        return self._move(target)
+
+    def goto(self, stamp: str) -> Master:
+        """Move the head to any state, back or forward (a click in the History panel)."""
+        stamp = str(stamp)
+        if not STAMP_RE.fullmatch(stamp):
+            raise EditError([f"unknown version '{stamp}'"])
+        self.hist.sync()
+        if stamp not in self.hist.stamps():
+            raise EditError([f"version {stamp} is no longer in the history"])
+        return self._move(stamp)
 
     # ------------------------------------------------------------ lookup
 
@@ -421,7 +527,7 @@ class MasterEditor:
                     node["min_items"] = int(value)
             else:
                 raise EditError([f"can't change '{key}' of a {kind.replace('_', ' ')}"])
-        return self.commit(doc)
+        return self.commit(doc, "Edit")
 
     def _set_entry_field(self, node: CommentedMap, key: str, value: Any, langs: list[str]) -> None:
         """One field of a job, project or education entry (from the entry form)."""
@@ -513,7 +619,7 @@ class MasterEditor:
             if after in ids:
                 pos = ids.index(after) + 1
         seq.insert(pos, node)
-        return self.commit(doc), new_id
+        return self.commit(doc, "Add"), new_id
 
     def _add_entry(self, doc: CommentedMap, kind: str, data: dict[str, Any],
                    langs: list[str], write: bool = True) -> tuple[Optional[Master], str]:
@@ -554,7 +660,7 @@ class MasterEditor:
                     b[code] = _q(texts[code])
             node["bullets"] = CommentedSeq([b])
         seq.insert(0, node)  # newest first, as master files usually are (the CV sorts by date)
-        return (self.commit(doc) if write else None), new_id
+        return (self.commit(doc, "Add") if write else None), new_id
 
     def set_languages(self, primary: str, secondary: Optional[str]) -> Master:
         """Change the CV's languages. Texts are never translated or removed: items
@@ -581,7 +687,7 @@ class MasterEditor:
             doc["languages"] = node
         else:
             doc.insert(0, "languages", node, comment="the CV's languages; every text is keyed by these codes")
-        return self.commit(doc)
+        return self.commit(doc, "Languages")
 
     def delete(self, id_: str) -> Master:
         doc = self.load()
@@ -593,7 +699,120 @@ class MasterEditor:
             raise EditError([f"'{id_}' has alternatives that point at it ({', '.join(refs)}); "
                              "delete or change those first"])
         del seq[i]
-        return self.commit(doc)
+        return self.commit(doc, "Delete")
+
+    def move_skill_item(self, cat_id: str, item: str, to: int) -> Master:
+        """Move one item of a skill line (named by its primary text) to position `to`.
+        The item nodes are moved as they are, so their formatting is kept."""
+        doc = self.load()
+        langs = doc_languages(doc).codes
+        seq, i, kind, _ = self._locate(doc, cat_id)
+        if kind != "skill_category":
+            raise EditError([f"'{cat_id}' is not a skill line"])
+        items = seq[i].get("items") or []
+        texts = [x if isinstance(x, str) else str((x or {}).get(langs[0]) or "") for x in items]
+        if item not in texts:
+            raise EditError([f"'{item}' is not an item of {cat_id}"])
+        k = texts.index(item)
+        to = max(0, min(len(items) - 1, int(to)))
+        if to == k:
+            return parse_master(yaml.safe_load(self.dump(doc)))
+        node = items.pop(k)
+        items.insert(to, node)
+        return self.commit(doc, "Move skill")
+
+    def make_main(self, id_: str) -> Master:
+        """Make a version (a bullet or summary with one alt_of) the main wording: it
+        takes its original's place in the list and loses alt_of, the original becomes a
+        version of it, and the other versions (and descriptions that cover the
+        original) point at it instead. No id or text changes, so applications, variants
+        and facts that use either id keep their exact text."""
+        doc = self.load()
+        seq, i, kind, owner = self._locate(doc, id_)
+        if kind not in ("bullet", "summary"):
+            raise EditError([f"only a bullet or summary version can be made the main one, not a {kind}"])
+        node = seq[i]
+        alts = _alt_ids(node.get("alt_of"))
+        if not alts:
+            raise EditError([f"'{id_}' is already a main item"])
+        if len(alts) > 1:
+            raise EditError([f"'{id_}' is a version of several items ({', '.join(alts)}), "
+                             "so it can't take the place of one of them"])
+        root_id = alts[0]
+        ids = [str(x.get("id")) for x in seq]
+        if root_id not in ids:
+            raise EditError([f"'{root_id}' is not in the same list as '{id_}'"])
+        root = seq[ids.index(root_id)]
+        if _alt_ids(root.get("alt_of")):
+            raise EditError([f"'{root_id}' is itself a version of something; fix that in master.yaml first"])
+
+        def retarget(items: Any) -> None:
+            for x in items or []:
+                if x is node or x is root or not isinstance(x, dict):
+                    continue
+                a = _alt_ids(x.get("alt_of"))
+                if root_id in a:
+                    new = list(dict.fromkeys(id_ if t == root_id else t for t in a))
+                    x["alt_of"] = new[0] if len(new) == 1 else _flow(new)
+        retarget(seq)
+        if kind == "bullet":
+            retarget(self._entry(doc, owner or "")[0].get("description_alts"))
+        node.pop("alt_of")
+        root.insert(1, "alt_of", id_)
+        seq.pop(i)
+        seq.insert([str(x.get("id")) for x in seq].index(root_id), node)
+        return self.commit(doc, "Make main")
+
+    def delete_many(self, ids: list[str]) -> Master:
+        """Delete several items in one change (one Undo step). Alternatives may point at
+        each other only when they go too."""
+        ids = list(dict.fromkeys(str(i) for i in ids))
+        if not ids:
+            raise EditError(["nothing to delete"])
+        doc = self.load()
+        errors: list[str] = []
+        for id_ in ids:
+            try:
+                _, _, kind, _ = self._locate(doc, id_)
+            except EditError as e:
+                errors += e.errors
+                continue
+            if kind in ("job", "project", "education"):
+                errors.append(f"deleting a whole {kind} ({id_}) isn't done here; edit master.yaml for that")
+                continue
+            refs = [r for r in self.referrers(doc, id_) if r not in ids]
+            if refs:
+                errors.append(f"'{id_}' has alternatives that point at it ({', '.join(refs)}); "
+                              "delete or change those first")
+        if errors:
+            raise EditError(errors)
+        for id_ in ids:
+            seq, i, _, _ = self._locate(doc, id_)
+            del seq[i]
+        return self.commit(doc, "Delete")
+
+    def reorder(self, ids: list[str]) -> Master:
+        """Put one list (an entry's bullets, the summaries, the projects, a skill tier...)
+        in the given order. `ids` must name every item of that list exactly once; the
+        nodes are moved as they are, so their formatting is kept."""
+        ids = [str(i) for i in ids]
+        if not ids:
+            raise EditError(["nothing to reorder"])
+        doc = self.load()
+        seq, _, _, _ = self._locate(doc, ids[0])
+        have = [str(x.get("id")) for x in seq if isinstance(x, dict)]
+        if len(have) != len(seq) or sorted(have) != sorted(ids):
+            missing, extra = [i for i in have if i not in ids], [i for i in ids if i not in have]
+            raise EditError([f"the new order must name each item of {ids[0]}'s list once"
+                             + (f"; missing: {', '.join(missing)}" if missing else "")
+                             + (f"; not in that list: {', '.join(extra)}" if extra else "")])
+        if have == ids:
+            return parse_master(yaml.safe_load(self.dump(doc)))
+        for k, id_ in enumerate(ids):  # in place: the list keeps its own formatting
+            cur = [str(x.get("id")) for x in seq].index(id_)
+            if cur != k:
+                seq.insert(k, seq.pop(cur))
+        return self.commit(doc, "Reorder")
 
     def move(self, id_: str, delta: int) -> Master:
         """Move an item up (delta < 0) or down within its own list."""
@@ -604,4 +823,4 @@ class MasterEditor:
             return parse_master(yaml.safe_load(self.dump(doc)))
         node = seq.pop(i)
         seq.insert(j, node)
-        return self.commit(doc)
+        return self.commit(doc, "Move")

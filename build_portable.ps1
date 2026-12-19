@@ -16,7 +16,10 @@ $ErrorActionPreference = 'Continue'
 & $py -m PyInstaller --noconfirm --clean --windowed --name 'CV Tailor' --distpath $stage `
   --add-data 'templates;templates' `
   --add-data 'cvtailor\ui;cvtailor\ui' `
+  --add-data 'cvtailor\review_rules.yaml;cvtailor' `
+  --add-data 'examples\master.sample.yaml;examples' `
   --hidden-import cvtailor.careful --hidden-import cvtailor.ratings --hidden-import cvtailor.ollama_setup --hidden-import cvtailor.master_edit `
+  --hidden-import cvtailor.pdf_import --hidden-import pypdf `
   --exclude-module weasyprint --exclude-module tkinter --exclude-module typer `
   --exclude-module mcp --exclude-module cvtailor.mcp_server --exclude-module pytest `
   --exclude-module matplotlib --exclude-module numpy --exclude-module PIL `
@@ -35,15 +38,18 @@ Run "CV Tailor.exe". Everything stays in this folder:
 Move or copy the whole folder to take it elsewhere. To update, replace
 "CV Tailor.exe" and "_internal\" and keep Data\ and Output\.
 
-First start: the Setup tab checks Ollama (and offers to install it), downloads the
-recommended model, and can import your existing data folder.
+First start: pick how to begin your master resume: the sample (placeholders you
+replace with your own words), an import from a PDF of your CV, or a short form.
+The Setup tab checks Ollama (and offers to install it), downloads the recommended
+model, and can import an existing data folder.
 Needs Windows 10 or 11 (WebView2 and Edge, both preinstalled).
 '@ | Set-Content -Encoding utf8 "$built\README.txt"
+Copy-Item 'LICENSE' "$built\LICENSE.txt"
 
 # Update dist\CV Tailor in place, leaving Data\ and Output\ alone.
 $app = 'dist\CV Tailor'
 New-Item -ItemType Directory -Force $app | Out-Null
-foreach ($item in 'CV Tailor.exe', '_internal', 'README.txt') {
+foreach ($item in 'CV Tailor.exe', '_internal', 'README.txt', 'LICENSE.txt') {
   if (Test-Path "$app\$item") { Remove-Item -Recurse -Force "$app\$item" }
   Copy-Item -Recurse "$built\$item" "$app\$item"
 }

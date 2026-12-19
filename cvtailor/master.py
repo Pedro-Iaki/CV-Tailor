@@ -409,45 +409,69 @@ def gate_projects(m: Master, job_tags: Iterable[str]) -> Master:
     return m.model_copy(update={"projects": keep})
 
 
-def missing_texts(m: Master, lang: str) -> list[tuple[str, str]]:
-    """(id, what) for every text that has nothing in `lang`. The id is the item's, or
-    its entry's for an entry's own texts (title, name, description, links); "profile"
-    for the profile's. A CV in `lang` can't show these."""
-    out: list[tuple[str, str]] = []
-
-    def need(value: Any, id_: str, what: str) -> None:
-        if not has_text(value, lang):
-            out.append((id_, what))
-
-    need(m.profile.headline, "profile", "profile headline")
+def _text_slots(m: Master) -> Iterable[tuple[str, str, Any]]:
+    """(id, what, value) for every per-language text of the master. The id is the
+    item's, or its entry's for an entry's own texts (title, name, description, links);
+    "profile" for the profile's."""
+    yield "profile", "profile headline", m.profile.headline
     for i, link in enumerate(m.profile.links):
-        need(link.label, "profile", f"profile link {i + 1} label")
+        yield "profile", f"profile link {i + 1} label", link.label
     for h in m.profile.headline_alts:
-        need(h, h.id, f"headline {h.id}")
+        yield h.id, f"headline {h.id}", h
     for s in m.summaries:
-        need(s, s.id, f"summary {s.id}")
-        need(s.headline, s.id, f"summary {s.id} headline")
+        yield s.id, f"summary {s.id}", s
+        yield s.id, f"summary {s.id} headline", s.headline
     for o in [*m.jobs, *m.projects]:
-        need(o.description, o.id, f"{o.id} description")
+        yield o.id, f"{o.id} description", o.description
         for d in o.description_alts:
-            need(d, d.id, f"description {d.id}")
+            yield d.id, f"description {d.id}", d
     for j in m.jobs:
-        need(j.title, j.id, f"job {j.id} title")
+        yield j.id, f"job {j.id} title", j.title
     for p in m.projects:
-        need(p.name, p.id, f"project {p.id} name")
+        yield p.id, f"project {p.id} name", p.name
         for i, link in enumerate(p.links):
-            need(link.label, p.id, f"project {p.id} link {i + 1} label")
+            yield p.id, f"project {p.id} link {i + 1} label", link.label
     for e in m.education:
-        need(e.degree, e.id, f"education {e.id} degree")
-        need(e.institution, e.id, f"education {e.id} institution")
-        need(e.note, e.id, f"education {e.id} note")
+        yield e.id, f"education {e.id} degree", e.degree
+        yield e.id, f"education {e.id} institution", e.institution
+        yield e.id, f"education {e.id} note", e.note
     for o in [*m.jobs, *m.projects, *m.education]:
         for b in o.bullets:
-            need(b, b.id, f"bullet {b.id}")
+            yield b.id, f"bullet {b.id}", b
     for _, c in _iter_skill_categories(m):
-        need(c.category, c.id, f"skill category {c.id}")
+        yield c.id, f"skill category {c.id}", c.category
         for i, item in enumerate(c.items):
-            need(item, c.id, f"skill category {c.id} item {i + 1}")
+            yield c.id, f"skill category {c.id} item {i + 1}", item
+
+
+def missing_texts(m: Master, lang: str) -> list[tuple[str, str]]:
+    """(id, what) for every text that has nothing in `lang`. A CV in `lang` can't
+    show these."""
+    return [(id_, what) for id_, what, value in _text_slots(m) if not has_text(value, lang)]
+
+
+# Sample placeholders: "(Company name)", or filler text with "Lorem ipsum".
+_PLACEHOLDER_RE = re.compile(r"^\(.*\)$|lorem ipsum", re.IGNORECASE | re.DOTALL)
+
+
+def is_placeholder(text: str) -> bool:
+    return bool(text) and bool(_PLACEHOLDER_RE.search(text.strip()))
+
+
+def placeholder_texts(m: Master) -> list[tuple[str, str]]:
+    """(id, what) for every text that still holds a sample placeholder (in the primary
+    language), such as "(Company name)" or Lorem ipsum. These were not written by the
+    user, so they are reported until replaced."""
+    lang = m.primary
+    out = [("profile", what) for what, v in (("profile name", m.profile.name),
+                                              ("profile location", m.profile.location),
+                                              ("profile phone", m.profile.phone)) if is_placeholder(v)]
+    out += [(j.id, f"job {j.id} company") for j in m.jobs if is_placeholder(j.company or "")]
+    for id_, what, value in _text_slots(m):
+        if value is None:
+            continue
+        if is_placeholder(text_of(value, lang) or ""):
+            out.append((id_, what))
     return out
 
 
@@ -560,13 +584,32 @@ def alt_conflicts(m: Master) -> dict[str, set[str]]:
     """
     out: dict[str, set[str]] = {}
     by_target: dict[str, list[str]] = {}
+    idx = item_index(m)
 
     def link(a: str, b: str) -> None:
         out.setdefault(a, set()).add(b)
         out.setdefault(b, set()).add(a)
 
-    for it in item_index(m).values():
+    def expand(targets: list[str]) -> list[str]:
+        """A target that is itself a version of a bullet or summary (e.g. an original
+        after its version was made the main one) also stands for what it is a version
+        of: rewording it rewords that too."""
+        seen: list[str] = []
+        todo = list(targets)
+        while todo:
+            t = todo.pop(0)
+            if t in seen:
+                continue
+            seen.append(t)
+            ti = idx.get(t)
+            if ti is not None and ti.kind in ("bullet", "summary"):
+                todo += list(getattr(ti.obj, "alt_of", None) or [])
+        return seen
+
+    for it in idx.values():
         targets = [*(getattr(it.obj, "alt_of", None) or []), *(getattr(it.obj, "based_on", None) or [])]
+        if it.kind != "skill_category":
+            targets = expand(targets)
         for target in targets:
             if target != it.id:
                 link(it.id, target)

@@ -23,10 +23,13 @@ from typing import Any, Callable, Optional
 
 from . import db, langs, ollama_setup
 from .config import Config, app_home, default_dirs, is_portable, settings_path
-from .master import MasterError
+from .llm import LLMError
+from .master import MasterError, placeholder_texts
+from .pdf_import import ImportFailed
 from .pipeline import (IO, Context, NewOptions, PipelineError, get_app, pdf_path_for, regen,
                        rerender, run_new)
 from .render import MissingTextError, PdfEngineMissing, find_browser, make_render_input, render_html
+from .review import RulesError
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
 
@@ -193,7 +196,8 @@ class Api:
         def go() -> None:
             try:
                 job.result = fn(job)
-            except (PipelineError, MasterError, PdfEngineMissing, MissingTextError) as e:
+            except (PipelineError, MasterError, PdfEngineMissing, MissingTextError, ImportFailed,
+                    LLMError, RulesError) as e:
                 job.error = str(e)
             except Exception as e:  # noqa: BLE001 - shown to the user, not swallowed
                 job.error = f"{type(e).__name__}: {e}"
@@ -213,10 +217,11 @@ class Api:
         ctx = self._ctx()
         cfg = ctx.cfg
         settings = settings_path()
-        master_ok, master_msg, languages = True, "", None
+        master_ok, master_msg, languages, placeholders = True, "", None, []
         try:
             m = ctx.master
             master_msg = f"{len(m.summaries)} summaries, {len(m.jobs)} jobs, {len(m.projects)} projects"
+            placeholders = placeholder_texts(m)
             languages = {"primary": m.primary, "secondary": m.languages.secondary, "list": _langs_view(m.langs)}
         except MasterError as e:
             master_ok, master_msg = False, "\n".join(e.errors) if getattr(e, "errors", None) else str(e)
@@ -229,6 +234,8 @@ class Api:
             "pdf_engine": cfg.pdf_engine, "browser": find_browser(),
             "master_ok": master_ok, "master": master_msg, "master_missing": not cfg.master_path.exists(),
             "languages": languages, "language_choices": langs.choices(),
+            # Sample texts not replaced yet ("(Company name)", Lorem ipsum): shown as a warning.
+            "placeholders": len(placeholders), "placeholder_ids": sorted({i for i, _ in placeholders}),
             "ollama": ollama_setup.status(cfg.llm_base_url) if cfg.llm_base_url else None,
             "recommended": [{"name": n, "size": s, "why": w} for n, s, w in ollama_setup.RECOMMENDED],
             "main_model": ollama_setup.MAIN_MODEL, "long_context_model": ollama_setup.LONG_CONTEXT_MODEL,
@@ -304,7 +311,8 @@ class Api:
 
     def open_folder(self, which: str) -> None:
         cfg = self._ctx().cfg
-        path = {"data": cfg.data_dir, "output": cfg.output_dir}.get(which, app_home())
+        path = {"data": cfg.data_dir, "output": cfg.output_dir,
+                "history": cfg.master_history_dir}.get(which, app_home())
         Path(path).mkdir(parents=True, exist_ok=True)
         _open(Path(path))
 
@@ -367,11 +375,38 @@ class Api:
             return {"error": "\n".join(getattr(e, "errors", None) or [str(e)])}
         from .master import missing_texts
         return {"master": m.model_dump(mode="json"),
+                # ids of items (or entries) that still hold a sample placeholder
+                "placeholders": sorted({i for i, _ in placeholder_texts(m)}),
                 "conflicts": {k: sorted(v) for k, v in alt_conflicts(m).items()},
-                "apps": self.list_apps(), "undo": self._editor().history_count(),
+                "apps": self.list_apps(), **self._history_state(),
                 "allow_generation": ctx.cfg.allow_generation, "langs": _langs_view(m.langs),
                 # per language other than the primary: ids of items (or entries) with no text in it
                 "missing": {c: sorted({i for i, _ in missing_texts(m, c)}) for c in m.langs[1:]}}
+
+    # The Master tab's ticks: "last" (with the language and the application they came
+    # from) is saved on every change, so the next start shows what was last set;
+    # "default" is what the user set with "Set as default".
+    _PICKS = {"last": "builder_picks.json", "default": "builder_default.json"}
+
+    def _picks_path(self, which: str = "last") -> Path:
+        if which not in self._PICKS:
+            raise ValueError(f"unknown picks '{which}'")
+        return self._ctx().cfg.data_dir / self._PICKS[which]
+
+    def builder_picks(self, which: str = "last") -> Optional[dict]:
+        try:
+            data = json.loads(self._picks_path(which).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) and isinstance(data.get("selection"), dict) else None
+
+    def builder_save_picks(self, picks: dict, which: str = "last") -> bool:
+        path = self._picks_path(which)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(picks, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(path)
+        return True
 
     def _selection(self, data: dict):
         from .schema import Selection
@@ -391,11 +426,16 @@ class Api:
             html, errors = "", [*errors, str(e) if isinstance(e, MissingTextError) else f"preview failed: {e}"]
         return {"html": html, "errors": errors}
 
-    def set_languages(self, primary: str, secondary: Optional[str]) -> dict:
-        """Change the CV's languages in master.yaml (Settings tab)."""
+    def set_languages(self, primary: str, secondary: Optional[str], erase_ok: bool = False) -> dict:
+        """Change the CV's languages in master.yaml (Settings tab). Like any change, it
+        first asks (returns "erase") when it would drop undone states."""
         from .master_edit import EditError
+        ed = self._editor()
+        n = ed.erases()
+        if n and not erase_ok:
+            return {"ok": False, "erase": n, "steps": ed.hist.future_titles()}
         try:
-            m = self._editor().set_languages(primary, secondary or None)
+            m = ed.set_languages(primary, secondary or None)
         except (EditError, MasterError) as e:
             return {"ok": False, "errors": e.errors}
         from .master import missing_texts
@@ -410,6 +450,33 @@ class Api:
         except EditError as e:
             return {"ok": False, "errors": e.errors}
         return {"ok": True, **self.get_state()}
+
+    def create_sample_master(self, languages: dict) -> dict:
+        """First run: start from the sample master (every text a placeholder)."""
+        from .master_edit import EditError, create_sample_master
+        try:
+            create_sample_master(self._ctx().cfg.master_path, languages or {})
+        except EditError as e:
+            return {"ok": False, "errors": e.errors}
+        return {"ok": True, **self.get_state()}
+
+    def import_pdf(self, languages: dict) -> dict:
+        """First run: build the master from a PDF of the user's CV. Asks for the file,
+        then runs the import as a job ({"job": id}); {"cancelled": true} if no file."""
+        import webview
+        from .pdf_import import import_pdf
+        dialog = self._window.create_file_dialog if self._window else None
+        picked = dialog(webview.FileDialog.OPEN, file_types=("PDF files (*.pdf)",)) if dialog else None
+        if not picked:
+            return {"cancelled": True}
+        pdf = Path(picked[0] if isinstance(picked, (list, tuple)) else picked)
+
+        def work(job: Job) -> dict:
+            ctx = self._ctx()
+            report = import_pdf(ctx.cfg, pdf, languages or {}, ctx.cfg.master_path, log=job.lines.append,
+                                on_text=lambda text: setattr(job, "progress", {"chars": len(text)}))
+            return {"file": pdf.name, **report.view()}
+        return {"job": self._run(work), "file": pdf.name}
 
     def builder_fit(self, selection: dict, lang: str) -> str:
         """Render the real PDF to count its pages (a job: Edge takes a second or two)."""
@@ -459,9 +526,9 @@ class Api:
             return str(save_edit(ctx, app, fit))
         return self._run(work)
 
-    def _apps_using(self, id_: str) -> list[int]:
+    def _apps_using(self, *ids: str) -> list[int]:
         rows = db.list_applications(self._ctx().db())
-        return [r["id"] for r in rows if id_ in json.dumps(r.get("selection") or {})]
+        return [r["id"] for r in rows if any(i in json.dumps(r.get("selection") or {}) for i in ids)]
 
     def builder_draft_versions(self, item_id: str, note: str = "", previous: Optional[list] = None) -> str:
         """Draft alternative wordings of a bullet or summary (a job). The drafts only
@@ -473,12 +540,31 @@ class Api:
                                   on_text=lambda text: setattr(job, "progress", {"partial": text}))
         return self._run(work)
 
+    def builder_translate(self, text: str, src: str, dst: str, ref: str = "") -> str:
+        """Translate the form's text into its other language (a job). Like the drafts, the
+        result only fills the edit form; the user saves the exact text."""
+        from .generation import translate_text
+
+        def work(job: Job) -> dict:
+            return translate_text(self._ctx(), text, src, dst, ref or "", io=IO(out=job.lines.append))
+        return self._run(work)
+
+    _MOVES = ("undo", "redo", "goto")
+
     def builder_edit(self, op: str, args: dict) -> dict:
-        """One change to master.yaml: update, add, delete, move or undo. Returns the new
-        builder state, or the errors that stopped the change."""
+        """One command on master.yaml (one Undo step): update, add, delete, deletemany,
+        move, reorder, makemain or moveskill; or a move of the history's head: undo,
+        redo or goto (a state clicked in the History panel), which adds no step.
+        Returns the new builder state, or the errors that stopped the change.
+
+        Anything that would drop undone states first returns {"ok": False, "erase": n,
+        "steps": [...]}; the app asks, then sends the same call with erase_ok."""
         from .master_edit import EditError
         ed = self._editor()
         new_id = None
+        n = ed.erases(move=op in self._MOVES)
+        if n and not args.get("erase_ok"):
+            return {"ok": False, "erase": n, "steps": ed.hist.future_titles()}
         try:
             if op == "update":
                 ed.update(args["id"], args.get("changes") or {})
@@ -489,10 +575,26 @@ class Api:
                 if used and not args.get("force"):
                     return {"ok": False, "confirm": used}
                 ed.delete(args["id"])
+            elif op == "deletemany":
+                ids = [str(i) for i in args.get("ids") or []]
+                used = self._apps_using(*ids)
+                if used and not args.get("force"):
+                    return {"ok": False, "confirm": used}
+                ed.delete_many(ids)
+            elif op == "reorder":
+                ed.reorder([str(i) for i in args.get("ids") or []])
             elif op == "move":
                 ed.move(args["id"], int(args.get("delta") or 0))
+            elif op == "makemain":
+                ed.make_main(args["id"])
+            elif op == "moveskill":
+                ed.move_skill_item(args["id"], str(args.get("item") or ""), int(args.get("to") or 0))
             elif op == "undo":
                 ed.undo()
+            elif op == "redo":
+                ed.redo()
+            elif op == "goto":
+                ed.goto(str(args.get("stamp") or ""))
             else:
                 return {"ok": False, "errors": [f"unknown operation '{op}'"]}
         except EditError as e:
@@ -500,6 +602,59 @@ class Api:
         except MasterError as e:
             return {"ok": False, "errors": e.errors}
         return {"ok": True, "new_id": new_id, **self.builder_state()}
+
+    # ------------------------------------------------------------ history
+    # The Master tab's History panel: the states of master.yaml, oldest first, with the
+    # head (master.yaml now) and the undone states after it (master_history).
+
+    def _history_state(self) -> dict:
+        st = self._editor().hist.state()
+        return {"undo": st["undo"], "redo": st["redo"] > 0, "redo_n": st["redo"]}
+
+    def master_history(self) -> dict:
+        from .master_history import list_history
+        cfg = self._ctx().cfg
+        return list_history(cfg.master_path, cfg.master_history_dir)
+
+    def master_history_detail(self, stamp: str) -> dict:
+        """What one state changed compared with the one before it."""
+        from .master_history import history_detail
+        cfg = self._ctx().cfg
+        return history_detail(cfg.master_path, cfg.master_history_dir, str(stamp))
+
+    # ------------------------------------------------------------ master reviewer
+
+    def review_master(self, mode: str = "cached") -> str:
+        """Review master.yaml (a job). mode "cached": the code checks plus the model's
+        earlier answers, no calls (the Master tab's live badges); "llm": also ask the
+        model about every item it has no answer for. Reports only; nothing is edited."""
+        from .review import run_review
+
+        def work(job: Job) -> dict:
+            def progress(n: int, total: int, item: str) -> None:
+                job.progress = {"n": n, "total": total, "id": item}
+            return run_review(self._ctx(), mode=mode, on_progress=progress).as_dict()
+        return self._run(work)
+
+    def review_dismiss(self, finding: dict, note: str = "") -> bool:
+        """Mark a finding "won't fix". It comes back if the texts it is about change."""
+        from .review import ReviewStore
+        ReviewStore(self._ctx().db()).dismiss(finding, note or "")
+        return True
+
+    def review_undismiss(self, key: str) -> bool:
+        from .review import ReviewStore
+        ReviewStore(self._ctx().db()).undismiss(str(key))
+        return True
+
+    def open_url(self, url: str) -> bool:
+        """Open a rule's source in the browser. Only the sources the rulebook lists."""
+        from .review import load_rules
+        if not any(url in r.sources for r in load_rules().rules):
+            return False
+        import webbrowser
+        webbrowser.open(url)
+        return True
 
     # ------------------------------------------------------------ settings
 
@@ -626,7 +781,19 @@ def main() -> None:
     api._window = window
     # WebView2 keeps its cache in Data/webview, not in the user profile.
     data, _, _ = default_dirs()
+    _clear_page_cache(data / "webview")
     webview.start(private_mode=False, storage_path=str(data / "webview"))
+
+
+def _clear_page_cache(storage: Path) -> None:
+    """Drop WebView2's HTTP cache before the window opens.
+
+    The page is served from the same address on every start (pywebview's local server,
+    no cache headers), so a cached index.html from an older build would hide a new UI.
+    Only the caches go; localStorage (shortcut keys, ticks) is kept."""
+    profile = storage / "EBWebView" / "Default"
+    for name in ("Cache", "Code Cache"):
+        shutil.rmtree(profile / name, ignore_errors=True)
 
 
 if __name__ == "__main__":
