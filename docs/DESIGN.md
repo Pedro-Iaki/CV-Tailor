@@ -49,6 +49,9 @@ The CLI and the MCP server are two thin front ends over the same pipeline. `pipe
 | `render.py`, `trim.py` | HTML and PDF rendering; deterministic page fit |
 | `editor.py` | Selection editing as annotated YAML |
 | `generation.py` | Opt-in drafted wording, gated by item-by-item review |
+| `master_edit.py`, `pdf_import.py` | Editing the master from the app; a first master from the sample or from the user's CV as a PDF |
+| `master_history.py` | The master's history: a line of saved states with a head. Commands add a state (dropping undone ones, after a confirmation); undo, redo and a click on a state move the head |
+| `review.py` | The master reviewer: checks the master against `review_rules.yaml` and reports, never edits (see [REVIEWER.md](REVIEWER.md)) |
 | `db.py`, `stats.py` | SQLite with numbered migrations; callback rates |
 
 ## Pipeline
@@ -137,6 +140,14 @@ Every draft, reply and comment is also kept in a `proposals` table as an audit t
 
 **Drafted versions in the Master tab.** "+ version" on a bullet or summary can also ask the model for up to 3 alternative wordings, guided by an optional note from the user, with a Regenerate button that asks for different ones. It uses the best local setup available: the 16k-context model with thinking on when it exists, otherwise the configured model. A draft only fills the edit form; nothing is written until the user saves the exact, possibly edited, text as an `alt_of` version in `master.yaml`, which makes it text the user wrote. Code flags each draft that contains numbers or names (capitalized words that don't start a sentence) missing from the item, its versions and, when the note asks to bring something in, the other items of the same entry. It catches added tools and figures, not vaguer embellishment such as "production-ready", so the user still reads every word. It is gated by the same `CV_ALLOW_GENERATION` switch, which the panel can turn on after a confirmation.
 
+## A first master
+
+A new user has no master, and the core rule means the tool can't write one. The app's first run (and `apply.py init-master`) offers three starts:
+
+- **The sample** (`examples/master.sample.yaml`): every kind of item, with every text a placeholder such as "(Company name)" or Lorem ipsum, copied in the user's languages. Languages the sample has no text for get the English placeholder: they are placeholders, not translations. `placeholder_texts` finds what is left (a text wholly in parentheses, or one containing "Lorem ipsum"), and the app and `validate-master` keep reporting it, so a placeholder doesn't end up on a CV unnoticed.
+- **An import from the user's CV as a PDF** (`pdf_import.py`). The CV is the user's own writing, so it may become master text, but only as written. The model gets the PDF's text and returns it sorted into fields, with dates in the master's format and tags (the only thing it writes). Every text in that answer is then looked up in the PDF's text, compared after removing case, whitespace, hyphens and line breaks (what PDF extraction and line wrapping change), so a changed word, number or punctuation mark fails the check. Failing texts are dropped and listed, never repaired. Nothing is translated: the PDF's language becomes the primary one. A required part the PDF doesn't have (the summary, a job's bullets, a company that didn't match) gets a placeholder, which is then reported like the sample's. The import fails, writing nothing, when the PDF can't be read or has no text layer, the model is unavailable or cut off, no job or project matches, or under half of the returned texts are found.
+- **A short form** for the basics, all typed by the user.
+
 ## Data model
 
 SQLite, with numbered migrations tracked by `PRAGMA user_version`.
@@ -149,7 +160,7 @@ SQLite, with numbered migrations tracked by `PRAGMA user_version`.
 
 ## Master format
 
-See [examples/master.example.yaml](../examples/master.example.yaml) for a full example with fictional data. Besides summaries, jobs, projects, skills and education, the format supports what a designed one-page CV needs: a headline, labeled links, context lines above bullets, the section order, and **validated alternatives**. An item can carry `alt_of: <id>` to mark it as another version of an existing item. The selector picks the version that fits the posting and never both.
+See [examples/master.example.yaml](../examples/master.example.yaml) for a full example with fictional data. Besides summaries, jobs, projects, skills and education, the format supports what a designed one-page CV needs: a headline, labeled links, context lines above bullets, the section order, and **validated alternatives**. An item can carry `alt_of: <id>` to mark it as another version of an existing item. The selector picks the version that fits the posting and never both. In the Master tab, "Make main" turns a bullet or summary version into the main wording: it takes the original's place and the original (and the other versions) become versions of it. Ids and texts never change, so stored applications keep their exact CVs; a rewording that points at a former original still conflicts with the whole group. Rows can also be selected (click, Ctrl/Shift-click, rebindable keys) and dragged; a reorder sends the list's whole new order (`reorder`, each original with its versions) and a multi-row delete is one change (`delete_many`), so each is one Undo step and neither touches text.
 
 `validate-master` checks the whole file and reports every error at once: unique ids, both languages present, valid tags and dates, consistent limits, and valid `alt_of` links. It also checks every saved variant against the current master.
 
@@ -170,7 +181,7 @@ Setting `CV_LLM_BASE_URL` sends every call to an OpenAI-compatible server (Ollam
 
 These were left out on purpose:
 
-- A web UI. A CLI plus Claude through MCP covers the use.
+- A web service. The desktop app runs locally over the same pipeline; nothing is hosted.
 - Scraping job sites, auto-submitting applications and browser automation.
 - Having a model judge which CV is better. Outcomes are tracked as callback rates instead.
 - Any path where model-written text reaches a CV without the user approving that exact text.
