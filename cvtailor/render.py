@@ -72,6 +72,8 @@ def format_date(value: Optional[str], t: dict[str, Any], open_label: str) -> str
 
 
 def format_range(start: str, end: Optional[str], t: dict[str, Any], open_label: str) -> str:
+    if end and end == start:  # e.g. a degree listed with one year
+        return format_date(start, t, open_label)
     return f"{format_date(start, t, open_label)}{t['range_sep']}{format_date(end, t, open_label)}"
 
 
